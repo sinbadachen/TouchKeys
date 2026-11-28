@@ -19,25 +19,68 @@ static void label(CGContextRef c, NSString *text, CGFloat x, CGFloat y, CGFloat 
 static void line(CGContextRef c, CGFloat x, CGFloat y, CGFloat xx, CGFloat yy) {
     CGContextMoveToPoint(c,x,y); CGContextAddLineToPoint(c,xx,yy); CGContextStrokePath(c);
 }
+// Positions in millimetres, traced relative to the 160 mm face in IMG_5452.
+static void wrapPattern(CGContextRef c, CGFloat x, CGFloat y) {
+    const CGFloat h=114.9, radius=5;
+    CGContextSaveGState(c);
+    CGContextTranslateCTM(c,x,y);
+    CGContextScaleCTM(c,mm,mm);
+    CGContextSetLineWidth(c,.34);
+    CGContextMoveToPoint(c,radius,0);
+    const CGPoint front[]={{13,0},{15,-24},{141,-24},{143,0},{155,0}};
+    for (size_t i=0;i<sizeof(front)/sizeof(*front);i++)
+        CGContextAddLineToPoint(c,front[i].x,front[i].y);
+    CGContextAddArcToPoint(c,160,0,160,radius,radius);
+    const CGPoint right[]={{160,10},{185,26},{185,87},{160,100},{160,h-radius}};
+    for (size_t i=0;i<sizeof(right)/sizeof(*right);i++)
+        CGContextAddLineToPoint(c,right[i].x,right[i].y);
+    CGContextAddArcToPoint(c,160,h,155,h,radius);
+    const CGPoint rear[]={{137,h},{136,h+25},{90,h+25},{85,h},
+                          {79,h},{73,h+25},{16,h+25},{16,h},{5,h}};
+    for (size_t i=0;i<sizeof(rear)/sizeof(*rear);i++)
+        CGContextAddLineToPoint(c,rear[i].x,rear[i].y);
+    CGContextAddArcToPoint(c,0,h,0,h-radius,radius);
+    const CGPoint left[]={{0,107},{-28,80},{-28,36},{0,10},{0,5}};
+    for (size_t i=0;i<sizeof(left)/sizeof(*left);i++)
+        CGContextAddLineToPoint(c,left[i].x,left[i].y);
+    CGContextAddArcToPoint(c,0,0,radius,0,radius);
+    CGContextClosePath(c);
+    CGContextStrokePath(c);
+
+    // First crease at the glass edge; second crease returns under the case.
+    const CGFloat dash[]={1.8,1.1};
+    CGContextSetLineDash(c,0,dash,2);
+    CGContextSetLineWidth(c,.23);
+    line(c,13,0,143,0); line(c,13+2*5./24,-5,143-2*5./24,-5);
+    line(c,16,h,79,h); line(c,16,h+10,79-6*10./25,h+10);
+    line(c,85,h,137,h); line(c,87,h+10,137-10./25,h+10);
+    line(c,0,10,0,107); line(c,-5,10+26*5./28,-10,107-27*10./28);
+    line(c,160,10,160,100); line(c,165,10+16*5./25,170,100-13*10./25);
+    CGContextRestoreGState(c);
+}
 int main(int argc, const char *argv[]) {
     @autoreleasepool {
         if (argc!=2) return 1;
         NSURL *url=[NSURL fileURLWithPath:@(argv[1])];
-        CGRect page=CGRectMake(0,0,612,792);
+        CGRect page=CGRectMake(0,0,792,612);
         CGContextRef c=CGPDFContextCreateWithURL((__bridge CFURLRef)url,&page,NULL);
         if (!c) return 1;
         CGPDFContextBeginPage(c,NULL);
         CGContextSetGrayFillColor(c,1,1);
         CGContextFillRect(c,page);
         CGContextSetGrayFillColor(c,0,1);
-        CGFloat w=160*mm,h=114.9*mm,x=(612-w)/2,y=330;
-        label(c,@"TouchKeys",x,720,24,NO);
-        label(c,@"Magic Trackpad 2   /   160 × 114.9 mm",x,694,11,NO);
+        CGFloat w=160*mm,h=114.9*mm,x=(792-w)/2,y=152;
+        label(c,@"TouchKeys",x,583,20,NO);
+        label(c,@"Magic Trackpad 2   /   160 × 114.9 mm",x,563,10,NO);
+        label(c,@"After fitting, choose Calibrate printed layout… and tap dots 1–4.",400,582,9,NO);
+        label(c,@"Hold either Shift and tap a key for its upper symbol.",400,567,9,NO);
         CGContextSetLineWidth(c,.65);
         CGPathRef outline=CGPathCreateWithRoundedRect(CGRectMake(x,y,w,h),5*mm,5*mm,NULL);
-        CGContextAddPath(c,outline); CGContextStrokePath(c);
+        wrapPattern(c,x,y);
         CGContextSaveGState(c);
         CGContextAddPath(c,outline); CGContextClip(c);
+        // Keep key outlines from overprinting the dashed folds at the face edges.
+        CGContextClipToRect(c,CGRectInset(CGRectMake(x,y,w,h),.4,.4));
         CGPathRelease(outline);
         CGContextSetLineWidth(c,.35);
         CGContextStrokeRect(c,CGRectMake(x,y+.9*h,.1*w,.1*h));
@@ -92,14 +135,19 @@ int main(int argc, const char *argv[]) {
             }
         }
         CGContextRestoreGState(c);
-        label(c,@"Print and fit",x,291,14,NO);
-        label(c,@"Print at 100% (Actual Size). Measure the line below before cutting.",x,269,10,NO);
-        label(c,@"Cut on the outer outline and align the paper with the glass.",x,252,10,NO);
-        label(c,@"Choose Calibrate printed layout… and tap each numbered dot in order.",x,235,10,NO);
-        label(c,@"Hold either Shift and tap a key to type its upper symbol.",x,218,10,NO);
-        line(c,x,192,x+50*mm,192);
-        line(c,x,188,x,196); line(c,x+50*mm,188,x+50*mm,196);
-        label(c,@"50 mm",x+25*mm,179,9,YES);
+        line(c,66,60,93,60);
+        label(c,@"Cut outer perimeter",101,60,9,NO);
+        CGContextSaveGState(c);
+        CGFloat dash[]={1.8*mm,1.1*mm};
+        CGContextSetLineDash(c,0,dash,2);
+        line(c,220,60,247,60);
+        CGContextRestoreGState(c);
+        label(c,@"Fold back",255,60,9,NO);
+        label(c,@"Print landscape at 100%. Check the 50 mm line before cutting.",66,43,9,NO);
+        label(c,@"Align the face on the glass. Fold each tab down at the first dashed line, then under at the second.",66,28,9,NO);
+        line(c,567,47,567+50*mm,47);
+        line(c,567,43,567,51); line(c,567+50*mm,43,567+50*mm,51);
+        label(c,@"50 mm",567+25*mm,34,9,YES);
         CGPDFContextEndPage(c);
         CGPDFContextClose(c);
         CGContextRelease(c);

@@ -45,6 +45,7 @@ int main(int argc, const char *argv[]) {
         label(c,@"Cursor control",x+w/2,y+.75*h,11,YES);
         NSDictionary *shortNames=@{@"Backslash":@"＼",@"Right":@"→",@"Left":@"←",@"Up":@"↑",@"Down":@"↓",@"Control":@"Ctrl",@"Command":@"⌘",@"Option":@"⌥"};
         NSArray *legends=@[@"", @"· ㄅ ㄉ ˇ ˋ ㄓ ˊ ˙ ㄚ ㄞ ㄢ ㄦ", @"ㄆ手 ㄊ田 ㄍ水 ㄐ口 ㄔ廿 ㄗ卜 ㄧ山 ㄛ戈 ㄟ人 ㄣ心", @"ㄇ日 ㄋ尸 ㄎ木 ㄑ火 ㄕ土 ㄘ竹 ㄨ十 ㄜ大 ㄠ中 ㄤ", @"ㄈ重 ㄌ難 ㄏ金 ㄒ女 ㄖ月 ㄙ弓 ㄩ一 ㄝ ㄡ ㄥ"];
+        NSString *numberRowShift=@"~!@#$%^&*()_+";
         for (int row=0;row<6;row++) {
             KeyRect r;
             const Key *key;
@@ -58,6 +59,14 @@ int main(int argc, const char *argv[]) {
                     NSArray *items=[legends[row] componentsSeparatedByString:@" "];
                     int i=col-(row==1 ? 0 : 1);
                     if (i>=0 && i<(int)items.count) extra=items[i];
+                }
+                if (row==1 && (NSUInteger)col<numberRowShift.length) {
+                    CGFloat left=cx-CGRectGetWidth(box)*.23;
+                    NSString *shift=[numberRowShift substringWithRange:NSMakeRange(col,1)];
+                    label(c,shift,left,cy+5,8,YES);
+                    label(c,name,left,cy-5,8,YES);
+                    if (extra) label(c,extra,cx+CGRectGetWidth(box)*.23,cy,7.5,YES);
+                    continue;
                 }
                 int marker=-1;
                 for (int i=0;i<targetCount;i++) if (key==targetKey(i)) marker=i;

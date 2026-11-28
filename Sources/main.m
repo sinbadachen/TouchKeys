@@ -1,9 +1,9 @@
 #import <Cocoa/Cocoa.h>
 #import <ApplicationServices/ApplicationServices.h>
 #import "Trackpad.h"
-#import "Layout.h"
+#import "Calibration.h"
 
-typedef NS_ENUM(int, Mode) { Off, Preview, Typing };
+typedef NS_ENUM(int, Mode) { Off, Preview, Typing, Calibrating };
 @interface Stroke : NSObject
 @property double x, y, started;
 @property const Key *key;
@@ -12,9 +12,15 @@ typedef NS_ENUM(int, Mode) { Off, Preview, Typing };
 @implementation Stroke
 @end
 
-@interface Controller : NSObject <NSApplicationDelegate>
+@interface Controller : NSObject <NSApplicationDelegate> {
+    TKPoint samples[targetCount];
+    NSInteger sampleIndex;
+    double acceptAfter;
+}
+@property Alignment alignment;
+@property BOOL aligned;
 @property NSStatusItem *item;
-@property NSMenuItem *feedback, *switchItem, *previewItem;
+@property NSMenuItem *feedback, *switchItem, *previewItem, *calibrationItem;
 @property NSMutableDictionary<NSNumber *,Stroke *> *strokes;
 @property (nonatomic) Mode mode;
 @property BOOL available, lowerOnly;
@@ -89,6 +95,19 @@ static CGEventFlags modifier(int key) {
     self.feedback = [self add:@"Ready" action:nil];
     self.switchItem = [self add:@"Enable typing" action:@selector(toggle:)];
     self.previewItem = [self add:@"Preview touches" action:@selector(preview:)];
+    [self add:@"Open printable layout…" action:@selector(openLayout:)];
+    self.calibrationItem=[self add:@"Calibrate printed layout…" action:@selector(calibrate:)];
+    [self add:@"Reset calibration" action:@selector(resetCalibration:)];
+    NSArray *saved = [NSUserDefaults.standardUserDefaults arrayForKey:@"paperCalibrationV1"];
+    if (saved.count == targetCount*2) {
+        BOOL numeric = YES;
+        for (id value in saved) numeric &= [value isKindOfClass:NSNumber.class];
+        if (numeric) {
+            for (int i=0;i<targetCount;i++)
+                samples[i]=(TKPoint){[saved[2*i] doubleValue],[saved[2*i+1] doubleValue]};
+            self.aligned=fitAlignment(samples,&_alignment);
+        }
+    }
     [self add:@"Quit" action:@selector(quit:)];
     self.available = startTrackpad(receiveFrame);
     [self setMode:Off];
@@ -96,13 +115,61 @@ static CGEventFlags modifier(int key) {
 }
 - (void)setMode:(Mode)mode {
     _mode = mode;
+    [self.calibrationItem setTitle:mode == Calibrating ? @"Cancel calibration" : @"Calibrate printed layout…"];
     self.lowerOnly = NO;
     self.blockUntil = 0;
     self.modifiers = 0;
     for (Stroke *s in self.strokes.allValues) s.cancelled = YES;
-    self.item.button.title = @[@"TK Off",@"TK Preview",@"TK On"][mode];
+    self.item.button.title = @[@"TK Off",@"TK Preview",@"TK On",@"TK Cal"][mode];
     self.switchItem.title = mode == Typing ? @"Disable typing" : @"Enable typing";
     self.previewItem.title = mode == Preview ? @"End preview" : @"Preview touches";
+}
+- (void)openLayout:(id)sender {
+    NSURL *pdf=[NSBundle.mainBundle URLForResource:@"TouchKeys-Magic-Trackpad" withExtension:@"pdf"];
+    if (pdf) [NSWorkspace.sharedWorkspace openURL:pdf];
+}
+- (void)promptTarget {
+    NSString *prompt = [NSString stringWithFormat:@"Tap %ld · %@", (long)sampleIndex+1, @(targetKey((int)sampleIndex)->label)];
+    self.item.button.title=prompt;
+    self.feedback.title=@"Tap the center dot on the printed key";
+}
+- (void)calibrate:(id)sender {
+    if (!self.available) return;
+    if (self.mode == Calibrating) {
+        [self setMode:Off];
+        self.feedback.title=@"Calibration cancelled";
+        return;
+    }
+    [self setMode:Calibrating];
+    sampleIndex=0;
+    acceptAfter=NSProcessInfo.processInfo.systemUptime+.35;
+    [self promptTarget];
+}
+- (void)resetCalibration:(id)sender {
+    [self setMode:Off];
+    self.aligned=NO;
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:@"paperCalibrationV1"];
+    self.feedback.title=@"Default layout restored";
+}
+- (void)recordSample:(TKPoint)point {
+    samples[sampleIndex++]=point;
+    if (sampleIndex < targetCount) { [self promptTarget]; return; }
+    if (!fitAlignment(samples,&_alignment)) {
+        sampleIndex=0;
+        [self promptTarget];
+        self.feedback.title=@"Taps did not align • start again at dot 1";
+        NSBeep();
+        return;
+    }
+    self.aligned=YES;
+    NSMutableArray *values=[NSMutableArray array];
+    for (int i=0;i<targetCount;i++) {
+        [values addObject:@(samples[i].x)];
+        [values addObject:@(samples[i].y)];
+    }
+    [NSUserDefaults.standardUserDefaults setObject:values forKey:@"paperCalibrationV1"];
+    [self setMode:Preview];
+    self.feedback.title=@"Calibration saved • preview a key";
 }
 - (void)quit:(id)sender { [NSApp terminate:self]; }
 - (void)preview:(id)sender { if (self.available) [self setMode:self.mode == Preview ? Off : Preview]; }
@@ -131,6 +198,8 @@ static CGEventFlags modifier(int key) {
     for (size_t i=0; i<count; ++i) {
         Contact c = contacts[i];
         if (c.phase < 3 || c.phase > 5) continue;
+        TKPoint point={c.x,c.y};
+        if (self.aligned && self.mode != Calibrating) point=alignedPoint(self.alignment,point);
         NSNumber *identity = @(c.path);
         Stroke *s = self.strokes[identity];
         if (c.phase == 5 && !s) continue;
@@ -138,18 +207,21 @@ static CGEventFlags modifier(int key) {
             s = [Stroke new];
             s.x=c.x; s.y=c.y; s.started=time;
             s.corner = c.x <= .10 && c.y >= .90;
-            s.key = keyAt(c.x,c.y);
+            s.key = keyAt(point.x,point.y);
+            if (self.mode == Calibrating && NSProcessInfo.processInfo.systemUptime < acceptAfter) s.cancelled=YES;
             self.strokes[identity] = s;
             if (s.key && self.mode == Preview) {
                 self.item.button.title = [@"TK · " stringByAppendingString:@(s.key->label)];
             }
         }
         double travel = hypot(c.x-s.x,c.y-s.y);
-        if (travel > (s.corner ? .035 : .025) || (s.key && keyAt(c.x,c.y) != s.key)) s.cancelled = YES;
+        if (travel > (s.corner ? .035 : .025) || (self.mode != Calibrating && s.key && keyAt(point.x,point.y) != s.key)) s.cancelled = YES;
         if (c.phase == 5) continue;
         [active addObject:identity];
-        if (s.y < .5) lower = YES; else upper = YES;
+        if (s.key) lower = YES; else upper = YES;
     }
+    if (self.mode == Calibrating && self.strokes.count > 1)
+        for (Stroke *s in self.strokes.allValues) s.cancelled=YES;
     if (self.mode == Typing && self.lowerOnly && !upper && !lower)
         self.blockUntil = NSProcessInfo.processInfo.systemUptime + .07;
     if (upper) self.blockUntil = 0;
@@ -159,6 +231,10 @@ static CGEventFlags modifier(int key) {
         Stroke *s = self.strokes[identity];
         [self.strokes removeObjectForKey:identity];
         if (s.cancelled) continue;
+        if (self.mode == Calibrating) {
+            if (time-s.started <= .65) [self recordSample:(TKPoint){s.x,s.y}];
+            continue;
+        }
         if (s.corner && time-s.started >= .65) { [self toggle:nil]; continue; }
         if (self.mode != Typing || !s.key || time-s.started > .45) continue;
         int code = s.key->code;

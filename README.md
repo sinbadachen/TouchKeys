@@ -23,3 +23,9 @@ For the first physical check, put the caret in TextEdit and move the pointer ove
 ## Git and verification
 
 The repository tracks source, build instructions, and regression tests. Build products stay under build/. Use `git status` for current changes and `git log --oneline` for milestones. Automated checks cover key geometry, contact recognition, the corner toggle, modifier state, and the mixed-contact filter decision. Physical event routing and input-method behavior need a live session.
+
+## Print and calibrate the overlay
+
+Open **Open printable layout…** in the menu or use [the US Letter PDF](Templates/TouchKeys-Magic-Trackpad.pdf). The outline is 160 × 114.9 mm for the connected Magic Trackpad 2. Print at 100%, check the 50 mm reference with a ruler, cut along the outline, and align it on the glass. The corner radius is approximate. The grid and printed target centers come from the same geometry as the touch recognizer.
+
+Choose **Calibrate printed layout…**. Tap and release the center dots in menu-bar order using one finger. The first three dots align translation, scale, and rotation or skew. The fourth checks the fit. When calibration succeeds, the app saves it across launches and enters Preview. Test a few paper keys, then enable typing. If the dots disagree, the sequence restarts and keeps the previous alignment. Use **Cancel calibration** to abandon a run or **Reset calibration** to restore the default mapping. Recalibrate if the paper shifts or you switch trackpads.

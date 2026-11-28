@@ -11,17 +11,47 @@ static const Key rows[6][16] = {
  {{232,56,"Shift"},{324,6,"Z"},{416,7,"X"},{508,8,"C"},{601,9,"V"},{694,11,"B"},{788,45,"N"},{881,46,"M"},{975,43,","},{1068,47,"."},{1162,44,"/"},{1378,60,"Shift"}},
  {{115,63,"Fn"},{208,59,"Control"},{300,58,"Option"},{417,55,"Command"},{885,49,"Space"},{1004,54,"Command"},{1097,61,"Option"},{1189,123,"Left"},{1285,126,"Up"},{1378,124,"Right"}}
 };
+const Key *keyInRow(int row, int column, KeyRect *rect) {
+    static const int edges[] = {0,88,180,272,364,456,550};
+    static const Key down = {1285,125,"Down"};
+    if (row < 0 || row >= 6 || column < 0 || column >= 16) return NULL;
+    const Key *key = &rows[row][column];
+    int left = column ? rows[row][column-1].right : 28;
+    int top = edges[row], bottom = edges[row+1];
+    if (row == 5 && column == 10) {
+        key = &down;
+        left = rows[5][7].right;
+        top = 503;
+    } else if (key->code == 126) {
+        bottom = 503;
+    }
+    if (!key->right) return NULL;
+    *rect = (KeyRect){(left-28)/1350., (550-bottom)/1100.,
+                      (key->right-left)/1350., (bottom-top)/1100.};
+    return key;
+}
 const Key *keyAt(double x, double y) {
     if (!(x >= 0 && x <= 1 && y >= 0 && y < .5)) return NULL;
-    double height = (1 - 2*y)*550;
-    const int bottoms[] = {88,180,272,364,456};
-    int row = 0;
-    while (row < 5 && height >= bottoms[row]) ++row;
-    double pixel = 28 + x*1350;
-    for (const Key *key = rows[row]; key->right; ++key) {
-        if (pixel > key->right) continue;
-        static const Key down = {1285,125,"Down"};
-        return key->code == 126 && height >= 503 ? &down : key;
+    for (int row=0; row<6; row++) {
+        KeyRect r;
+        const Key *key;
+        for (int col=0; (key=keyInRow(row,col,&r)); col++) {
+            if (x >= r.x-1e-12 && x <= r.x+r.w+1e-12 &&
+                y >= r.y && y < r.y+r.h) return key;
+        }
     }
     return NULL;
+}
+static const Key *target(int i, KeyRect *r) {
+    static const int positions[targetCount][2]={{0,1},{0,11},{5,1},{5,9}};
+    return keyInRow(positions[i][0],positions[i][1],r);
+}
+TKPoint targetPoint(int i) {
+    KeyRect r;
+    target(i,&r);
+    return (TKPoint){r.x+r.w/2,r.y+r.h/2};
+}
+const Key *targetKey(int i) {
+    KeyRect r;
+    return target(i,&r);
 }

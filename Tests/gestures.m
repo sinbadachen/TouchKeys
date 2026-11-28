@@ -50,6 +50,28 @@ int main(void) {
         touch(r,3,.05,.95,8);
         touch(r,5,.05,.95,8.7);
         assert(r.mode == Off);
+        TKPoint raw[targetCount];
+        for (int i=0;i<targetCount;i++) {
+            TKPoint printed=targetPoint(i);
+            raw[i]=(TKPoint){.025+.95*printed.x+.02*printed.y,.04+.98*printed.y};
+        }
+        Alignment m;
+        assert(fitAlignment(raw,&m));
+        for (int i=0;i<targetCount;i++) {
+            TKPoint pt=alignedPoint(m,raw[i]);
+            assert(keyAt(pt.x,pt.y)==targetKey(i));
+        }
+        r.alignment=m;
+        r.aligned=YES;
+        r.mode=Typing;
+        touch(r,3,.025+.95*.16+.02*.21,.04+.98*.21,9);
+        touch(r,5,.025+.95*.16+.02*.21,.04+.98*.21,9.1);
+        assert(r.code==0 && r.emitted==4);
+        raw[3]=raw[1];
+        assert(!fitAlignment(raw,&m));
+        raw[0]=raw[1];
+        assert(!fitAlignment(raw,&m));
+        puts("Translated, scaled and skewed paper, validation target and calibrated input passed.");
         puts("Synthetic tap, cancellation, modifier, mixed zones and toggle passed.");
     }
 }

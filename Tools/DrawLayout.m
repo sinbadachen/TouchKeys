@@ -43,9 +43,12 @@ int main(int argc, const char *argv[]) {
         CGContextStrokeRect(c,CGRectMake(x,y+.9*h,.1*w,.1*h));
         label(c,@"Hold",x+.05*w,y+.95*h,7,YES);
         label(c,@"Cursor control",x+w/2,y+.75*h,11,YES);
-        NSDictionary *shortNames=@{@"Backslash":@"＼",@"Right":@"→",@"Left":@"←",@"Up":@"↑",@"Down":@"↓",@"Control":@"Ctrl",@"Command":@"⌘",@"Option":@"⌥"};
+        NSDictionary *shortNames=@{@"Backslash":@"\\",@"Right":@"→",@"Left":@"←",@"Up":@"↑",@"Down":@"↓",@"Control":@"Ctrl",@"Command":@"⌘",@"Option":@"⌥"};
         NSArray *legends=@[@"", @"· ㄅ ㄉ ˇ ˋ ㄓ ˊ ˙ ㄚ ㄞ ㄢ ㄦ", @"ㄆ手 ㄊ田 ㄍ水 ㄐ口 ㄔ廿 ㄗ卜 ㄧ山 ㄛ戈 ㄟ人 ㄣ心", @"ㄇ日 ㄋ尸 ㄎ木 ㄑ火 ㄕ土 ㄘ竹 ㄨ十 ㄜ大 ㄠ中 ㄤ", @"ㄈ重 ㄌ難 ㄏ金 ㄒ女 ㄖ月 ㄙ弓 ㄩ一 ㄝ ㄡ ㄥ"];
         NSString *numberRowShift=@"~!@#$%^&*()_+";
+        NSDictionary *punctuation=@{@"[":@"{", @"]":@"}", @"Backslash":@"|", @";":@":",
+                                    @"'":@"\"", @",":@"<", @".":@">", @"/":@"?"};
+        NSDictionary *cornerQuotes=@{@"[":@[@"『",@"「"], @"]":@[@"』",@"」"]};
         for (int row=0;row<6;row++) {
             KeyRect r;
             const Key *key;
@@ -60,12 +63,21 @@ int main(int argc, const char *argv[]) {
                     int i=col-(row==1 ? 0 : 1);
                     if (i>=0 && i<(int)items.count) extra=items[i];
                 }
-                if (row==1 && (NSUInteger)col<numberRowShift.length) {
+                NSString *shift=punctuation[name];
+                if (row==1 && (NSUInteger)col<numberRowShift.length)
+                    shift=[numberRowShift substringWithRange:NSMakeRange(col,1)];
+                if (shift) {
                     CGFloat left=cx-CGRectGetWidth(box)*.23;
-                    NSString *shift=[numberRowShift substringWithRange:NSMakeRange(col,1)];
                     label(c,shift,left,cy+5,8,YES);
-                    label(c,name,left,cy-5,8,YES);
-                    if (extra) label(c,extra,cx+CGRectGetWidth(box)*.23,cy,7.5,YES);
+                    label(c,shortNames[name] ?: name,left,cy-5,8,YES);
+                    CGFloat right=cx+CGRectGetWidth(box)*.23;
+                    NSArray *quotes=cornerQuotes[name];
+                    if (quotes) {
+                        label(c,quotes[0],right,cy+5,7.5,YES);
+                        label(c,quotes[1],right,cy-5,7.5,YES);
+                    } else if (extra || [name isEqual:@"Backslash"]) {
+                        label(c,extra ?: @"、",right,cy,7.5,YES);
+                    }
                     continue;
                 }
                 int marker=-1;
@@ -83,6 +95,7 @@ int main(int argc, const char *argv[]) {
         label(c,@"Print at 100% (Actual Size). Measure the line below before cutting.",x,269,10,NO);
         label(c,@"Cut on the outer outline and align the paper with the glass.",x,252,10,NO);
         label(c,@"Choose Calibrate printed layout… and tap each numbered dot in order.",x,235,10,NO);
+        label(c,@"Hold either Shift and tap a key to type its upper symbol.",x,218,10,NO);
         line(c,x,192,x+50*mm,192);
         line(c,x,188,x,196); line(c,x+50*mm,188,x+50*mm,196);
         label(c,@"50 mm",x+25*mm,179,9,YES);

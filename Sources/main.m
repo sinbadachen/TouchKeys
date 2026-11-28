@@ -8,6 +8,7 @@ typedef NS_ENUM(int, Mode) { Off, Preview, Typing, Calibrating };
 @property double x, y, started;
 @property const Key *key;
 @property BOOL corner, cancelled;
+@property BOOL shifted, usedAsShift;
 @end
 @implementation Stroke
 @end
@@ -220,6 +221,27 @@ static CGEventFlags modifier(int key) {
         [active addObject:identity];
         if (s.key) lower = YES; else upper = YES;
     }
+    // Capture overlap before processing releases. Each key keeps its Shift
+    // flag even if the two fingers lift in different frames.
+    if (self.mode == Typing && active.count >= 2) {
+        BOOL hasKey = NO, hasShift = NO;
+        for (NSNumber *identity in active) {
+            Stroke *stroke = self.strokes[identity];
+            if (stroke.cancelled || !stroke.key || stroke.key->code < 0) continue;
+            CGEventFlags flag = modifier(stroke.key->code);
+            if (flag == kCGEventFlagMaskShift) hasShift = YES;
+            if (!flag) hasKey = YES;
+        }
+        if (hasKey && hasShift) {
+            for (NSNumber *identity in active) {
+                Stroke *stroke = self.strokes[identity];
+                if (stroke.cancelled || !stroke.key || stroke.key->code < 0) continue;
+                CGEventFlags flag = modifier(stroke.key->code);
+                if (flag == kCGEventFlagMaskShift) stroke.usedAsShift = YES;
+                if (!flag) stroke.shifted = YES;
+            }
+        }
+    }
     if (self.mode == Calibrating && self.strokes.count > 1)
         for (Stroke *s in self.strokes.allValues) s.cancelled=YES;
     if (self.mode == Typing && self.lowerOnly && !upper && !lower)
@@ -230,7 +252,7 @@ static CGEventFlags modifier(int key) {
         if ([active containsObject:identity]) continue;
         Stroke *s = self.strokes[identity];
         [self.strokes removeObjectForKey:identity];
-        if (s.cancelled) continue;
+        if (s.cancelled || s.usedAsShift) continue;
         if (self.mode == Calibrating) {
             if (time-s.started <= .65) [self recordSample:(TKPoint){s.x,s.y}];
             continue;
@@ -244,7 +266,9 @@ static CGEventFlags modifier(int key) {
             self.modifiers ^= flag;
             self.item.button.title = self.modifiers ? @"TK On ⇧·" : @"TK On";
         } else {
-            [self postKey:(code == 57 ? 49 : code) flags:(code == 57 ? kCGEventFlagMaskControl : self.modifiers)];
+            CGEventFlags flags = self.modifiers;
+            if (s.shifted) flags |= kCGEventFlagMaskShift;
+            [self postKey:(code == 57 ? 49 : code) flags:(code == 57 ? kCGEventFlagMaskControl : flags)];
             self.modifiers = 0;
             self.item.button.title = @"TK On";
         }

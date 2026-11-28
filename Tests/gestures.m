@@ -18,8 +18,41 @@ static void touch(Recorder *r, int phase, float x, float y, double t) {
     Contact c = {.path=1,.phase=phase,.x=x,.y=y};
     [r frame:&c count:1 time:t];
 }
+static void testHeldShift(void) {
+    for (int order=0;order<3;order++) {
+        Recorder *r=[Recorder new];
+        r.strokes=[NSMutableDictionary dictionary];
+        r.mode=Typing;
+        Contact shift={.path=2,.phase=3,.x=order==1 ? .95 : .05,.y=.12};
+        [r frame:&shift count:1 time:0];
+        shift.phase=4;
+        Contact pair[]={{.path=1,.phase=3,.x=.81,.y=.12},shift};
+        [r frame:pair count:2 time:.05];
+        if (order==0) [r frame:&shift count:1 time:.12];
+        if (order==1) [r frame:pair count:1 time:.12];
+        [r frame:NULL count:0 time:.18];
+        assert(r.emitted==1 && r.code==44 && r.flags==kCGEventFlagMaskShift && !r.modifiers);
+        touch(r,3,.81,.12,.25);
+        touch(r,5,.81,.12,.3);
+        assert(r.emitted==2 && r.flags==0);
+    }
+    Recorder *r=[Recorder new];
+    r.strokes=[NSMutableDictionary dictionary];
+    r.mode=Typing;
+    Contact pair[]={{.path=2,.phase=4,.x=.95,.y=.12},{.path=1,.phase=3,.x=.81,.y=.12}};
+    [r frame:pair count:1 time:0];
+    for (int i=1;i<=3;i++) {
+        [r frame:pair count:2 time:i];
+        [r frame:pair count:1 time:i+.1];
+        assert(r.emitted==i && r.flags==kCGEventFlagMaskShift);
+    }
+    [r frame:NULL count:0 time:4];
+    assert(!r.modifiers);
+    puts("Both Shift keys, three release orders, repeated punctuation and clearing Shift passed.");
+}
 int main(void) {
     @autoreleasepool {
+        testHeldShift();
         Recorder *r = [Recorder new];
         r.strokes = [NSMutableDictionary dictionary];
         touch(r,3,.05,.95,1);

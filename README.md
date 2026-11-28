@@ -7,7 +7,7 @@ A macOS menu-bar prototype for typing on the lower half of an Apple trackpad. Th
 1. Run `make test` with the macOS Command Line Tools installed, then `make run`. Look for **TK Off** in the menu bar.
 2. Choose **Preview touches**. Touch keys in the lower half and check the key names in the menu bar. Preview sends no keystrokes.
 3. Open a blank TextEdit document and choose **Enable typing**. Allow TouchKeys under **System Settings → Privacy & Security → Accessibility** when prompted. Relaunch if needed.
-4. Tap and release a lower-half key within 450 ms. Sliding off the key cancels it. Tap a modifier, then a key for shortcuts or uppercase. Tap the same modifier again to clear it.
+4. Tap and release a lower-half key within 450 ms. Sliding off the key cancels it. Hold either Shift while tapping one or more keys for shifted punctuation or uppercase. Tap a modifier, then a key for shortcuts or uppercase. Tap the same modifier again to clear it.
 5. Hold the top-left corner for 650 ms and release to toggle typing. The active corner spans 10% of each dimension. The menu also offers **Disable typing** and **Quit**.
 
 Select your preferred Zhuyin or Cangjie input source in macOS. TouchKeys emits physical key codes. The 中/英 position sends Control-Space, which depends on the configured input-source shortcut. The top row sends F1–F12. Eject is reserved.

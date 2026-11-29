@@ -1,4 +1,5 @@
 #import <Foundation/Foundation.h>
+#include <IOKit/hidsystem/ev_keymap.h>
 #import <CoreText/CoreText.h>
 #import <CoreGraphics/CoreGraphics.h>
 #import "../Sources/Layout.h"
@@ -18,6 +19,63 @@ static void label(CGContextRef c, NSString *text, CGFloat x, CGFloat y, CGFloat 
 }
 static void line(CGContextRef c, CGFloat x, CGFloat y, CGFloat xx, CGFloat yy) {
     CGContextMoveToPoint(c,x,y); CGContextAddLineToPoint(c,xx,yy); CGContextStrokePath(c);
+}
+static void triangle(CGContextRef c, CGFloat x, CGFloat direction) {
+    CGContextMoveToPoint(c,x,-3);
+    CGContextAddLineToPoint(c,x+direction*4.5,0);
+    CGContextAddLineToPoint(c,x,3);
+    CGContextClosePath(c);
+    CGContextFillPath(c);
+}
+static void controlSymbol(CGContextRef c, const SystemKey *key, CGFloat x, CGFloat y) {
+    CGContextSaveGState(c);
+    CGContextTranslateCTM(c,x,y);
+    CGContextSetLineWidth(c,.65);
+    switch (key->action) {
+        case NX_KEYTYPE_BRIGHTNESS_DOWN:
+        case NX_KEYTYPE_BRIGHTNESS_UP:
+            if (key->action==NX_KEYTYPE_BRIGHTNESS_DOWN) CGContextScaleCTM(c,.75,.75);
+            CGContextStrokeEllipseInRect(c,CGRectMake(-2,-2,4,4));
+            for (int i=0;i<8;i++) { line(c,0,3,0,4.5); CGContextRotateCTM(c,M_PI/4); }
+            break;
+        case OpenMissionControl:
+            CGContextStrokeRect(c,CGRectMake(-5,-2,4,3));
+            CGContextStrokeRect(c,CGRectMake(-1,1,5,3));
+            CGContextStrokeRect(c,CGRectMake(1,-4,4,3));
+            break;
+        case OpenLaunchpad:
+            for (int i=0;i<6;i++) CGContextStrokeRect(c,CGRectMake(-4.5+(i%3)*3.4,-3+(i/3)*3.4,2.4,2.4));
+            break;
+        case NX_KEYTYPE_PREVIOUS:
+        case NX_KEYTYPE_NEXT: {
+            int d=key->action==NX_KEYTYPE_NEXT ? 1 : -1;
+            triangle(c,-4.5*d,d); triangle(c,.3*d,d); break;
+        }
+        case NX_KEYTYPE_PLAY:
+            triangle(c,-4.5,1);
+            CGContextFillRect(c,CGRectMake(1,-3,1.3,6));
+            CGContextFillRect(c,CGRectMake(3.5,-3,1.3,6));
+            break;
+        case NX_KEYTYPE_MUTE:
+        case NX_KEYTYPE_SOUND_DOWN:
+        case NX_KEYTYPE_SOUND_UP:
+            CGContextMoveToPoint(c,-5,-1.4); CGContextAddLineToPoint(c,-3,-1.4);
+            CGContextAddLineToPoint(c,0,-3.7); CGContextAddLineToPoint(c,0,3.7);
+            CGContextAddLineToPoint(c,-3,1.4); CGContextAddLineToPoint(c,-5,1.4);
+            CGContextClosePath(c); CGContextStrokePath(c);
+            if (key->action!=NX_KEYTYPE_MUTE) {
+                CGContextAddArc(c,0,0,2.5,-.75,.75,0); CGContextStrokePath(c);
+            }
+            if (key->action==NX_KEYTYPE_SOUND_UP) {
+                CGContextAddArc(c,0,0,4.5,-.75,.75,0); CGContextStrokePath(c);
+            }
+            break;
+        case NX_KEYTYPE_EJECT:
+            CGContextMoveToPoint(c,-4,-.5); CGContextAddLineToPoint(c,0,3.5);
+            CGContextAddLineToPoint(c,4,-.5); CGContextClosePath(c); CGContextFillPath(c);
+            line(c,-4,-2.5,4,-2.5); break;
+    }
+    CGContextRestoreGState(c);
 }
 // Positions in millimetres, traced relative to the 160 mm face in IMG_5452.
 static void wrapPattern(CGContextRef c, CGFloat x, CGFloat y) {
@@ -103,7 +161,7 @@ int main(int argc, const char *argv[]) {
                 CGRect box=CGRectMake(x+r.x*w,y+(r.y+(onTop ? .5 : 0))*h,r.w*w,r.h*h);
                 CGContextStrokeRect(c,box);
                 CGFloat cx=CGRectGetMidX(box),cy=CGRectGetMidY(box);
-                if (onTop && key->code == -1) {
+                if (onTop && key->code == EjectPosition) {
                     label(c,@"TouchKeys",cx-1,cy+3.5,5.8,YES);
                     label(c,@"On/Off",cx,cy-4.5,7,YES);
                     continue;
@@ -137,6 +195,12 @@ int main(int argc, const char *argv[]) {
                 if (marker>=0) {
                     CGContextFillEllipseInRect(c,CGRectMake(cx-1.5,cy-1.5,3,3));
                     label(c,[NSString stringWithFormat:@"%d",marker+1],cx+5,cy,6,YES);
+                }
+                const SystemKey *control=systemKey(key->code);
+                if (control) {
+                    controlSymbol(c,control,cx,cy+7);
+                    label(c,name,cx,cy-7,6,YES);
+                    continue;
                 }
                 label(c,shortNames[name] ?: name,cx,cy+(extra||marker>=0 ? 5 : 0),7.5,YES);
                 if (extra) label(c,extra,cx,cy-5,7,YES);

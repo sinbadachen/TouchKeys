@@ -41,6 +41,8 @@ Open a blank TextEdit document and choose **Enable typing**. When prompted, gran
 - Hold either printed Shift key and tap another key. For example, Shift and `/` produce `?` with the US input source. You can tap several keys while holding Shift.
 - For a one-handed shortcut, tap a modifier and then the key. For example, tap Command, then C to copy a selection. Tap a latched modifier again to clear it.
 - Choose a Zhuyin or Cangjie input source in macOS to use the Chinese legends. The 中/英 position sends Control-Space and depends on your macOS input-source shortcut.
+- The top row follows the photographed Apple keyboard. F1/F2 adjust display brightness, F3 opens Mission Control, and F4 opens Launchpad (or Applications on Macs without Launchpad). F7–F9 select previous, play/pause, and next. F10 mutes, and F11/F12 adjust volume. Hold brightness or volume to change it continuously. Brightness and audio controls depend on the selected hardware.
+- Tap the printed **Fn**, then a function-row key for its standard F-key. F5 and F6 always send their ordinary function keys. Layout 1 includes media Eject for supported drives. Layout 2 uses that position for TouchKeys On/Off.
 - Use the pointer half for native pointing and scrolling. Hold the selected layout's toggle for about two-thirds of a second and release to return to full-pad pointing. You can also choose **Disable typing** or **Quit** in the menu.
 
 ## Troubleshooting

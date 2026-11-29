@@ -55,3 +55,23 @@ const Key *targetKey(int i) {
     KeyRect r;
     return target(i,&r);
 }
+
+#include <IOKit/hidsystem/ev_keymap.h>
+const SystemKey *systemKey(int code) {
+    static const SystemKey controls[] = {
+        {122, NX_KEYTYPE_BRIGHTNESS_DOWN, "Brightness down", 1},
+        {120, NX_KEYTYPE_BRIGHTNESS_UP, "Brightness up", 1},
+        {99, OpenMissionControl, "Mission Control", 0},
+        {118, OpenLaunchpad, "Launchpad", 0},
+        {98, NX_KEYTYPE_PREVIOUS, "Previous track", 0},
+        {100, NX_KEYTYPE_PLAY, "Play/Pause", 0},
+        {101, NX_KEYTYPE_NEXT, "Next track", 0},
+        {109, NX_KEYTYPE_MUTE, "Mute", 0},
+        {103, NX_KEYTYPE_SOUND_DOWN, "Volume down", 1},
+        {111, NX_KEYTYPE_SOUND_UP, "Volume up", 1},
+        {EjectPosition, NX_KEYTYPE_EJECT, "Eject", 0}
+    };
+    for (size_t i=0;i<sizeof(controls)/sizeof(*controls);i++)
+        if (controls[i].code==code) return &controls[i];
+    return NULL;
+}

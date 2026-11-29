@@ -1,5 +1,6 @@
 #import <Cocoa/Cocoa.h>
 #import <ApplicationServices/ApplicationServices.h>
+#import <IOKit/hidsystem/IOLLEvent.h>
 #import "Trackpad.h"
 #import "Calibration.h"
 
@@ -97,7 +98,7 @@ static CGEventFlags modifier(int key) {
         if (!other.cancelled && other.key && modifier(other.key->code)==kCGEventFlagMaskShift)
             flags |= kCGEventFlagMaskShift;
     }
-    [self postKey:s.key->code flags:flags];
+    [self sendKey:s.key->code flags:flags];
 }
 - (BOOL)repeatDeviceAvailable { return trackpadConnected(); }
 - (void)trackHeldKey:(Stroke *)s {
@@ -109,6 +110,32 @@ static CGEventFlags modifier(int key) {
     self.repeatTimer=[[NSTimer alloc] initWithFireDate:[NSDate dateWithTimeIntervalSinceNow:delay]
         interval:interval target:self selector:@selector(repeatKey:) userInfo:s repeats:YES];
     [NSRunLoop.mainRunLoop addTimer:self.repeatTimer forMode:NSRunLoopCommonModes];
+}
+- (void)performSystemAction:(int)action {
+    if (action==OpenMissionControl || action==OpenLaunchpad) {
+        NSString *name=action==OpenMissionControl ? @"Mission Control" : @"Launchpad";
+        NSString *path=[NSString stringWithFormat:@"/System/Applications/%@.app",name];
+        if (action==OpenLaunchpad && ![NSFileManager.defaultManager fileExistsAtPath:path])
+            path=@"/Applications";
+        if (![NSWorkspace.sharedWorkspace openURL:[NSURL fileURLWithPath:path]])
+            self.feedback.title=[NSString stringWithFormat:@"Could not open %@",name];
+        return;
+    }
+    for (int i=0;i<2;i++) {
+        NSInteger state=(i==0 ? NX_KEYDOWN : NX_KEYUP)<<8;
+        NSEvent *event=[NSEvent otherEventWithType:NSEventTypeSystemDefined location:NSZeroPoint
+            modifierFlags:state timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:0
+            context:nil subtype:NX_SUBTYPE_AUX_CONTROL_BUTTONS data1:(action<<16)|state data2:-1];
+        if (event.CGEvent) CGEventPost(kCGHIDEventTap,event.CGEvent);
+    }
+}
+- (void)sendKey:(int)code flags:(CGEventFlags)flags {
+    const SystemKey *control=systemKey(code);
+    if (control && (code==EjectPosition || !(flags & kCGEventFlagMaskSecondaryFn))) {
+        [self performSystemAction:control->action];
+    } else {
+        [self postKey:code flags:(control ? flags & ~kCGEventFlagMaskSecondaryFn : flags)];
+    }
 }
 - (void)postKey:(int)code flags:(CGEventFlags)flags {
     CGEventRef down = CGEventCreateKeyboardEvent(NULL,code,true);
@@ -270,15 +297,16 @@ static CGEventFlags modifier(int key) {
             s = [Stroke new];
             s.x=c.x; s.y=c.y; s.started=time;
             s.key = keyAt(point.x,point.y);
-            s.corner = self.keyboardOnTop ? (s.key && s.key->code == -1) : (c.x <= .10 && c.y >= .90);
+            s.corner = self.keyboardOnTop ? (s.key && s.key->code == EjectPosition) : (c.x <= .10 && c.y >= .90);
             if (self.mode == Calibrating && NSProcessInfo.processInfo.systemUptime < acceptAfter) s.cancelled=YES;
             self.strokes[identity] = s;
-            if (self.mode==Typing && !s.corner && s.key && s.key->code>=0 &&
+            const SystemKey *control=s.key ? systemKey(s.key->code) : NULL;
+            if (self.mode==Typing && (!control || control->repeats) && !s.corner && s.key && s.key->code>=0 &&
                 s.key->code!=57 && !modifier(s.key->code)) {
                 [self trackHeldKey:s];
             }
             if (s.key && self.mode == Preview) {
-                self.item.button.title = [@"TK · " stringByAppendingString:(s.corner ? @"TouchKeys On/Off" : @(s.key->label))];
+                self.item.button.title = [@"TK · " stringByAppendingString:(s.corner ? @"TouchKeys On/Off" : @(control ? control->name : s.key->label))];
             }
         }
         double travel = hypot(c.x-s.x,c.y-s.y);
@@ -328,7 +356,7 @@ static CGEventFlags modifier(int key) {
         if (s.corner && time-s.started >= .65) { [self toggle:nil]; continue; }
         if (self.mode != Typing || !s.key) continue;
         int code = s.key->code;
-        if (code < 0) continue;
+        if (s.corner) continue;
         CGEventFlags flag = modifier(code);
         if ((flag || code==57) && time-s.started > .45) continue;
         if (flag) {
@@ -337,7 +365,7 @@ static CGEventFlags modifier(int key) {
         } else {
             CGEventFlags flags = self.modifiers;
             if (s.shifted) flags |= kCGEventFlagMaskShift;
-            [self postKey:(code == 57 ? 49 : code) flags:(code == 57 ? kCGEventFlagMaskControl : flags)];
+            [self sendKey:(code == 57 ? 49 : code) flags:(code == 57 ? kCGEventFlagMaskControl : flags)];
             self.modifiers = 0;
             self.item.button.title = @"TK On";
         }

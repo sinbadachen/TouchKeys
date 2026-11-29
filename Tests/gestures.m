@@ -3,12 +3,14 @@
 #import "../Sources/main.m"
 #undef main
 #include <assert.h>
+#include <IOKit/hidsystem/ev_keymap.h>
 
 @interface Recorder : Controller
-@property int emitted, code;
+@property int emitted, code, systemCount, lastAction;
 @property CGEventFlags flags;
 @end
 @implementation Recorder
+- (void)performSystemAction:(int)action { self.systemCount++; self.lastAction=action; }
 - (void)trackHeldKey:(Stroke *)s { [self startRepeatForStroke:s delay:.4 interval:.05]; }
 - (BOOL)repeatDeviceAvailable { return YES; }
 - (void)postKey:(int)code flags:(CGEventFlags)flags {
@@ -114,8 +116,44 @@ static void testKeyRepeat(void) {
     assert(!timer.valid);
     puts("System repeat timing, repeated key, lift, slide and disable passed.");
 }
+static void testSystemRow(void) {
+    const int expected[]={-1,NX_KEYTYPE_BRIGHTNESS_DOWN,NX_KEYTYPE_BRIGHTNESS_UP,
+        OpenMissionControl,OpenLaunchpad,-1,-1,NX_KEYTYPE_PREVIOUS,NX_KEYTYPE_PLAY,
+        NX_KEYTYPE_NEXT,NX_KEYTYPE_MUTE,NX_KEYTYPE_SOUND_DOWN,NX_KEYTYPE_SOUND_UP,NX_KEYTYPE_EJECT};
+    for (int layout=0;layout<2;layout++) {
+        Recorder *r=[Recorder new];
+        r.strokes=[NSMutableDictionary dictionary];
+        r.keyboardOnTop=layout;
+        r.mode=Typing;
+        for (int col=0;col<14;col++) {
+            KeyRect rect;
+            const Key *key=keyInRow(0,col,&rect);
+            double x=rect.x+rect.w/2, y=rect.y+rect.h/2+.5*layout;
+            int before=r.systemCount;
+            touch(r,3,x,y,col);
+            if (col==10 || col==8 || col==3 || col==4 || col==13) assert(!r.repeatTimer);
+            touch(r,5,x,y,col+.1);
+            if (col==13 && layout) { assert(r.systemCount==before && r.mode==Typing); continue; }
+            if (expected[col]==-1) assert(r.code==key->code && r.systemCount==before);
+            else assert(r.systemCount==before+1 && r.lastAction==expected[col]);
+        }
+        touch(r,3,.03,.025+.5*layout,16);
+        touch(r,5,.03,.025+.5*layout,16.1);
+        touch(r,3,.13,.46+.5*layout,17);
+        touch(r,5,.13,.46+.5*layout,17.1);
+        assert(r.code==122 && !r.flags && !r.modifiers);
+        touch(r,3,.9,.46+.5*layout,18);
+        assert(r.repeatTimer);
+        int before=r.systemCount;
+        [r.repeatTimer fire]; [r.repeatTimer fire];
+        touch(r,5,.9,.46+.5*layout,19);
+        assert(r.systemCount==before+2 && r.lastAction==NX_KEYTYPE_SOUND_UP);
+    }
+    puts("Both system rows, Eject/toggle, Fn fallback and volume repeat passed.");
+}
 int main(void) {
     @autoreleasepool {
+        testSystemRow();
         testKeyRepeat();
         testHeldShift();
         testUpperKeyboard();

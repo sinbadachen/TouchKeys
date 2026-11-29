@@ -60,7 +60,8 @@ static void wrapPattern(CGContextRef c, CGFloat x, CGFloat y) {
 }
 int main(int argc, const char *argv[]) {
     @autoreleasepool {
-        if (argc!=2) return 1;
+        if (argc!=3 || (strcmp(argv[2],"1") && strcmp(argv[2],"2"))) return 1;
+        BOOL onTop=strcmp(argv[2],"2")==0;
         NSURL *url=[NSURL fileURLWithPath:@(argv[1])];
         CGRect page=CGRectMake(0,0,792,612);
         CGContextRef c=CGPDFContextCreateWithURL((__bridge CFURLRef)url,&page,NULL);
@@ -70,7 +71,7 @@ int main(int argc, const char *argv[]) {
         CGContextFillRect(c,page);
         CGContextSetGrayFillColor(c,0,1);
         CGFloat w=160*mm,h=114.9*mm,x=(792-w)/2,y=152;
-        label(c,@"TouchKeys",x,583,20,NO);
+        label(c,onTop ? @"TouchKeys · Layout 2" : @"TouchKeys · Layout 1",x,583,20,NO);
         label(c,@"Magic Trackpad 2   /   160 × 114.9 mm",x,563,10,NO);
         label(c,@"After fitting, choose Calibrate printed layout… and tap dots 1–4.",400,582,9,NO);
         label(c,@"Hold either Shift and tap a key for its upper symbol.",400,567,9,NO);
@@ -83,10 +84,12 @@ int main(int argc, const char *argv[]) {
         CGContextClipToRect(c,CGRectInset(CGRectMake(x,y,w,h),.4,.4));
         CGPathRelease(outline);
         CGContextSetLineWidth(c,.35);
-        CGContextStrokeRect(c,CGRectMake(x,y+.9*h,.1*w,.1*h));
-        label(c,@"TouchKeys",x+.05*w,y+.95*h+4.5,7,YES);
-        label(c,@"On/Off",x+.05*w,y+.95*h-4.5,7,YES);
-        label(c,@"Cursor control",x+w/2,y+.75*h,11,YES);
+        if (!onTop) {
+            CGContextStrokeRect(c,CGRectMake(x,y+.9*h,.1*w,.1*h));
+            label(c,@"TouchKeys",x+.05*w,y+.95*h+4.5,7,YES);
+            label(c,@"On/Off",x+.05*w,y+.95*h-4.5,7,YES);
+        }
+        label(c,@"Cursor control",x+w/2,y+(onTop ? .25 : .75)*h,11,YES);
         NSDictionary *shortNames=@{@"Backslash":@"\\",@"Right":@"→",@"Left":@"←",@"Up":@"↑",@"Down":@"↓",@"Control":@"Ctrl",@"Command":@"⌘",@"Option":@"⌥"};
         NSArray *legends=@[@"", @"· ㄅ ㄉ ˇ ˋ ㄓ ˊ ˙ ㄚ ㄞ ㄢ ㄦ", @"ㄆ手 ㄊ田 ㄍ水 ㄐ口 ㄔ廿 ㄗ卜 ㄧ山 ㄛ戈 ㄟ人 ㄣ心", @"ㄇ日 ㄋ尸 ㄎ木 ㄑ火 ㄕ土 ㄘ竹 ㄨ十 ㄜ大 ㄠ中 ㄤ", @"ㄈ重 ㄌ難 ㄏ金 ㄒ女 ㄖ月 ㄙ弓 ㄩ一 ㄝ ㄡ ㄥ"];
         NSString *numberRowShift=@"~!@#$%^&*()_+";
@@ -97,9 +100,14 @@ int main(int argc, const char *argv[]) {
             KeyRect r;
             const Key *key;
             for (int col=0;(key=keyInRow(row,col,&r));col++) {
-                CGRect box=CGRectMake(x+r.x*w,y+r.y*h,r.w*w,r.h*h);
+                CGRect box=CGRectMake(x+r.x*w,y+(r.y+(onTop ? .5 : 0))*h,r.w*w,r.h*h);
                 CGContextStrokeRect(c,box);
                 CGFloat cx=CGRectGetMidX(box),cy=CGRectGetMidY(box);
+                if (onTop && key->code == -1) {
+                    label(c,@"TouchKeys",cx-1,cy+3.5,5.8,YES);
+                    label(c,@"On/Off",cx,cy-4.5,7,YES);
+                    continue;
+                }
                 NSString *name=@(key->label);
                 NSString *extra=nil;
                 if (row>0 && row<5) {

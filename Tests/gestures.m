@@ -50,18 +50,57 @@ static void testHeldShift(void) {
     assert(!r.modifiers);
     puts("Both Shift keys, three release orders, repeated punctuation and clearing Shift passed.");
 }
+static void testUpperKeyboard(void) {
+    Recorder *r=[Recorder new];
+    r.keyboardOnTop=YES;
+    r.strokes=[NSMutableDictionary dictionary];
+    touch(r,3,.05,.965,0);
+    touch(r,5,.05,.965,.8);
+    assert(r.mode==Off);
+    touch(r,3,.965,.965,1);
+    touch(r,5,.965,.965,1.8);
+    assert(r.mode==Typing && !r.emitted);
+    touch(r,3,.16,.71,2);
+    assert(r.keyboardOnly);
+    touch(r,5,.16,.71,2.1);
+    assert(r.emitted==1 && r.code==0);
+    touch(r,3,.16,.21,3);
+    assert(!r.keyboardOnly);
+    touch(r,5,.16,.21,3.1);
+    assert(r.emitted==1);
+    touch(r,3,.965,.965,4);
+    touch(r,5,.965,.965,4.8);
+    assert(r.mode==Off);
+    r.mode=Calibrating;
+    for (int i=0;i<targetCount;i++) {
+        TKPoint p=targetPoint(i);
+        touch(r,3,p.x+.012,p.y+.5-.015,5+i);
+        touch(r,5,p.x+.012,p.y+.5-.015,5.1+i);
+    }
+    assert(r.mode==Preview && r.aligned);
+    r.aligned=NO;
+    [r loadLayout];
+    assert(r.aligned);
+    r.mode=Typing;
+    touch(r,3,.16+.012,.71-.015,10);
+    touch(r,5,.16+.012,.71-.015,10.1);
+    assert(r.code==0 && r.emitted==2);
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:r.calibrationKey];
+    puts("Upper keyboard, lower pointer, relocated toggle and saved upper calibration passed.");
+}
 int main(void) {
     @autoreleasepool {
         testHeldShift();
+        testUpperKeyboard();
         Recorder *r = [Recorder new];
         r.strokes = [NSMutableDictionary dictionary];
         touch(r,3,.05,.95,1);
         touch(r,5,.05,.95,1.7);
         assert(r.mode == Typing);
         touch(r,3,.16,.21,2);
-        assert(r.lowerOnly);
+        assert(r.keyboardOnly);
         touch(r,5,.16,.21,2.1);
-        assert(r.emitted == 1 && r.code == 0 && !r.lowerOnly);
+        assert(r.emitted == 1 && r.code == 0 && !r.keyboardOnly);
         touch(r,3,.16,.21,3);
         touch(r,4,.25,.21,3.05);
         touch(r,5,.16,.21,3.1);
@@ -77,7 +116,7 @@ int main(void) {
         touch(r,3,.16,.21,7);
         Contact mixed[] = {{.path=1,.phase=4,.x=.16,.y=.21},{.path=2,.phase=3,.x=.6,.y=.8}};
         [r frame:mixed count:2 time:7.02];
-        assert(!r.lowerOnly);
+        assert(!r.keyboardOnly);
         [r frame:NULL count:0 time:7.1];
         assert(r.emitted == 3);
         touch(r,3,.05,.95,8);

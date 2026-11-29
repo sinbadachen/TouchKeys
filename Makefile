@@ -2,12 +2,13 @@ APP_NAME = TouchKeys
 APP = build/$(APP_NAME).app
 CC = clang
 PDF = Templates/TouchKeys-Magic-Trackpad.pdf
+PDF2 = Templates/TouchKeys-Magic-Trackpad-Layout-2.pdf
 FLAGS = -Wall -Wextra -Wno-unused-parameter -Werror
 all: $(APP)/Contents/MacOS/$(APP_NAME)
 
-$(APP)/Contents/MacOS/$(APP_NAME): Sources/main.m Sources/Trackpad.m Sources/Trackpad.h Sources/Layout.c Sources/Layout.h Sources/Calibration.c Sources/Calibration.h $(PDF) Info.plist Makefile
+$(APP)/Contents/MacOS/$(APP_NAME): Sources/main.m Sources/Trackpad.m Sources/Trackpad.h Sources/Layout.c Sources/Layout.h Sources/Calibration.c Sources/Calibration.h $(PDF) $(PDF2) Info.plist Makefile
 	mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources
-	cp $(PDF) $(APP)/Contents/Resources/
+	cp $(PDF) $(PDF2) $(APP)/Contents/Resources/
 	cp Info.plist $(APP)/Contents/
 	plutil -replace CFBundleName -string $(APP_NAME) $(APP)/Contents/Info.plist
 	plutil -replace CFBundleExecutable -string $(APP_NAME) $(APP)/Contents/Info.plist
@@ -28,7 +29,12 @@ test: all
 run: all
 	open $(APP)
 
-$(PDF): Tools/DrawLayout.m Sources/Layout.c Sources/Layout.h
+build/draw-layout: Tools/DrawLayout.m Sources/Layout.c Sources/Layout.h
 	mkdir -p build Templates
 	$(CC) $(FLAGS) -fobjc-arc Tools/DrawLayout.m Sources/Layout.c -framework Foundation -framework CoreText -framework CoreGraphics -o build/draw-layout
-	build/draw-layout $@
+
+$(PDF): build/draw-layout
+	build/draw-layout $@ 1
+
+$(PDF2): build/draw-layout
+	build/draw-layout $@ 2

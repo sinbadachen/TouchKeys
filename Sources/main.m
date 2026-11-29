@@ -18,13 +18,15 @@ typedef NS_ENUM(int, Mode) { Off, Preview, Typing, Calibrating };
     NSInteger sampleIndex;
     double acceptAfter;
 }
+@property BOOL keyboardOnTop;
+@property NSMenuItem *layoutOneItem, *layoutTwoItem;
 @property Alignment alignment;
 @property BOOL aligned;
 @property NSStatusItem *item;
 @property NSMenuItem *feedback, *switchItem, *previewItem, *calibrationItem;
 @property NSMutableDictionary<NSNumber *,Stroke *> *strokes;
 @property (nonatomic) Mode mode;
-@property BOOL available, lowerOnly;
+@property BOOL available, keyboardOnly;
 @property double blockUntil;
 @property CGEventFlags modifiers;
 @property CFMachPortRef tap;
@@ -49,7 +51,7 @@ static CGEventRef filter(CGEventTapProxy proxy, CGEventType type, CGEventRef eve
         return event;
     }
     BOOL block = controller.mode == Typing &&
-        (controller.lowerOnly || NSProcessInfo.processInfo.systemUptime < controller.blockUntil);
+        (controller.keyboardOnly || NSProcessInfo.processInfo.systemUptime < controller.blockUntil);
     if (type == kCGEventLeftMouseDown) { blockedDown = block; passedDown = !block; }
     if (type == kCGEventLeftMouseUp) {
         BOOL swallow = blockedDown;
@@ -96,10 +98,26 @@ static CGEventFlags modifier(int key) {
     self.feedback = [self add:@"Ready" action:nil];
     self.switchItem = [self add:@"Enable typing" action:@selector(toggle:)];
     self.previewItem = [self add:@"Preview touches" action:@selector(preview:)];
+    self.layoutOneItem=[self add:@"Layout 1 · Keyboard below" action:@selector(selectLayout:)];
+    self.layoutTwoItem=[self add:@"Layout 2 · Keyboard above" action:@selector(selectLayout:)];
     [self add:@"Open printable layout…" action:@selector(openLayout:)];
     self.calibrationItem=[self add:@"Calibrate printed layout…" action:@selector(calibrate:)];
     [self add:@"Reset calibration" action:@selector(resetCalibration:)];
-    NSArray *saved = [NSUserDefaults.standardUserDefaults arrayForKey:@"paperCalibrationV1"];
+    self.keyboardOnTop=[NSUserDefaults.standardUserDefaults boolForKey:@"keyboardOnTop"];
+    [self loadLayout];
+    [self add:@"Quit" action:@selector(quit:)];
+    self.available = startTrackpad(receiveFrame);
+    [self setMode:Off];
+    if (!self.available) self.feedback.title = @"Trackpad unavailable • reconnect and relaunch";
+}
+- (NSString *)calibrationKey {
+    return self.keyboardOnTop ? @"paperCalibrationTopV1" : @"paperCalibrationV1";
+}
+- (void)loadLayout {
+    self.layoutOneItem.state=self.keyboardOnTop ? NSControlStateValueOff : NSControlStateValueOn;
+    self.layoutTwoItem.state=self.keyboardOnTop ? NSControlStateValueOn : NSControlStateValueOff;
+    self.aligned=NO;
+    NSArray *saved = [NSUserDefaults.standardUserDefaults arrayForKey:self.calibrationKey];
     if (saved.count == targetCount*2) {
         BOOL numeric = YES;
         for (id value in saved) numeric &= [value isKindOfClass:NSNumber.class];
@@ -109,15 +127,20 @@ static CGEventFlags modifier(int key) {
             self.aligned=fitAlignment(samples,&_alignment);
         }
     }
-    [self add:@"Quit" action:@selector(quit:)];
-    self.available = startTrackpad(receiveFrame);
-    [self setMode:Off];
-    if (!self.available) self.feedback.title = @"Trackpad unavailable • reconnect and relaunch";
+}
+- (void)selectLayout:(NSMenuItem *)item {
+    BOOL onTop=item==self.layoutTwoItem;
+    if (self.keyboardOnTop==onTop) return;
+    self.keyboardOnTop=onTop;
+    [NSUserDefaults.standardUserDefaults setBool:onTop forKey:@"keyboardOnTop"];
+    [self loadLayout];
+    [self setMode:self.mode==Calibrating ? Off : self.mode];
+    self.feedback.title=onTop ? @"Keyboard above • hold the top-right key to toggle" : @"Keyboard below • hold the top-left corner to toggle";
 }
 - (void)setMode:(Mode)mode {
     _mode = mode;
     [self.calibrationItem setTitle:mode == Calibrating ? @"Cancel calibration" : @"Calibrate printed layout…"];
-    self.lowerOnly = NO;
+    self.keyboardOnly = NO;
     self.blockUntil = 0;
     self.modifiers = 0;
     for (Stroke *s in self.strokes.allValues) s.cancelled = YES;
@@ -126,7 +149,7 @@ static CGEventFlags modifier(int key) {
     self.previewItem.title = mode == Preview ? @"End preview" : @"Preview touches";
 }
 - (void)openLayout:(id)sender {
-    NSURL *pdf=[NSBundle.mainBundle URLForResource:@"TouchKeys-Magic-Trackpad" withExtension:@"pdf"];
+    NSURL *pdf=[NSBundle.mainBundle URLForResource:(self.keyboardOnTop ? @"TouchKeys-Magic-Trackpad-Layout-2" : @"TouchKeys-Magic-Trackpad") withExtension:@"pdf"];
     if (pdf) [NSWorkspace.sharedWorkspace openURL:pdf];
 }
 - (void)promptTarget {
@@ -149,7 +172,7 @@ static CGEventFlags modifier(int key) {
 - (void)resetCalibration:(id)sender {
     [self setMode:Off];
     self.aligned=NO;
-    [NSUserDefaults.standardUserDefaults removeObjectForKey:@"paperCalibrationV1"];
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:self.calibrationKey];
     self.feedback.title=@"Default layout restored";
 }
 - (void)recordSample:(TKPoint)point {
@@ -168,7 +191,7 @@ static CGEventFlags modifier(int key) {
         [values addObject:@(samples[i].x)];
         [values addObject:@(samples[i].y)];
     }
-    [NSUserDefaults.standardUserDefaults setObject:values forKey:@"paperCalibrationV1"];
+    [NSUserDefaults.standardUserDefaults setObject:values forKey:self.calibrationKey];
     [self setMode:Preview];
     self.feedback.title=@"Calibration saved • preview a key";
 }
@@ -190,16 +213,16 @@ static CGEventFlags modifier(int key) {
         CFRunLoopAddSource(CFRunLoopGetMain(),source,kCFRunLoopCommonModes);
         CFRelease(source);
     }
-    self.feedback.title = @"Tap a key in the lower half";
+    self.feedback.title = self.keyboardOnTop ? @"Tap a key in the upper half" : @"Tap a key in the lower half";
     [self setMode:Typing];
 }
 - (void)frame:(const Contact *)contacts count:(size_t)count time:(double)time {
     NSMutableSet *active = [NSMutableSet set];
-    BOOL upper = NO, lower = NO;
+    BOOL hasPointer = NO, hasKeyboard = NO;
     for (size_t i=0; i<count; ++i) {
         Contact c = contacts[i];
         if (c.phase < 3 || c.phase > 5) continue;
-        TKPoint point={c.x,c.y};
+        TKPoint point={c.x,c.y - (self.keyboardOnTop ? .5 : 0)};
         if (self.aligned && self.mode != Calibrating) point=alignedPoint(self.alignment,point);
         NSNumber *identity = @(c.path);
         Stroke *s = self.strokes[identity];
@@ -207,19 +230,19 @@ static CGEventFlags modifier(int key) {
         if (!s) {
             s = [Stroke new];
             s.x=c.x; s.y=c.y; s.started=time;
-            s.corner = c.x <= .10 && c.y >= .90;
             s.key = keyAt(point.x,point.y);
+            s.corner = self.keyboardOnTop ? (s.key && s.key->code == -1) : (c.x <= .10 && c.y >= .90);
             if (self.mode == Calibrating && NSProcessInfo.processInfo.systemUptime < acceptAfter) s.cancelled=YES;
             self.strokes[identity] = s;
             if (s.key && self.mode == Preview) {
-                self.item.button.title = [@"TK · " stringByAppendingString:@(s.key->label)];
+                self.item.button.title = [@"TK · " stringByAppendingString:(s.corner ? @"TouchKeys On/Off" : @(s.key->label))];
             }
         }
         double travel = hypot(c.x-s.x,c.y-s.y);
         if (travel > (s.corner ? .035 : .025) || (self.mode != Calibrating && s.key && keyAt(point.x,point.y) != s.key)) s.cancelled = YES;
         if (c.phase == 5) continue;
         [active addObject:identity];
-        if (s.key) lower = YES; else upper = YES;
+        if (s.key) hasKeyboard = YES; else hasPointer = YES;
     }
     // Capture overlap before processing releases. Each key keeps its Shift
     // flag even if the two fingers lift in different frames.
@@ -244,17 +267,17 @@ static CGEventFlags modifier(int key) {
     }
     if (self.mode == Calibrating && self.strokes.count > 1)
         for (Stroke *s in self.strokes.allValues) s.cancelled=YES;
-    if (self.mode == Typing && self.lowerOnly && !upper && !lower)
+    if (self.mode == Typing && self.keyboardOnly && !hasPointer && !hasKeyboard)
         self.blockUntil = NSProcessInfo.processInfo.systemUptime + .07;
-    if (upper) self.blockUntil = 0;
-    self.lowerOnly = lower && !upper;
+    if (hasPointer) self.blockUntil = 0;
+    self.keyboardOnly = hasKeyboard && !hasPointer;
     for (NSNumber *identity in self.strokes.allKeys) {
         if ([active containsObject:identity]) continue;
         Stroke *s = self.strokes[identity];
         [self.strokes removeObjectForKey:identity];
         if (s.cancelled || s.usedAsShift) continue;
         if (self.mode == Calibrating) {
-            if (time-s.started <= .65) [self recordSample:(TKPoint){s.x,s.y}];
+            if (time-s.started <= .65) [self recordSample:(TKPoint){s.x,s.y - (self.keyboardOnTop ? .5 : 0)}];
             continue;
         }
         if (s.corner && time-s.started >= .65) { [self toggle:nil]; continue; }

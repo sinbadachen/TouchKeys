@@ -1,15 +1,22 @@
-APP = build/TouchKeys.app
+APP_NAME = TouchKeys
+APP = build/$(APP_NAME).app
 CC = clang
 PDF = Templates/TouchKeys-Magic-Trackpad.pdf
 FLAGS = -Wall -Wextra -Wno-unused-parameter -Werror
-all: $(APP)/Contents/MacOS/TouchKeys
+all: $(APP)/Contents/MacOS/$(APP_NAME)
 
-$(APP)/Contents/MacOS/TouchKeys: Sources/main.m Sources/Trackpad.m Sources/Trackpad.h Sources/Layout.c Sources/Layout.h Sources/Calibration.c Sources/Calibration.h $(PDF) Info.plist Makefile
+$(APP)/Contents/MacOS/$(APP_NAME): Sources/main.m Sources/Trackpad.m Sources/Trackpad.h Sources/Layout.c Sources/Layout.h Sources/Calibration.c Sources/Calibration.h $(PDF) Info.plist Makefile
 	mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources
 	cp $(PDF) $(APP)/Contents/Resources/
 	cp Info.plist $(APP)/Contents/
-	$(CC) $(FLAGS) -fobjc-arc Sources/main.m Sources/Trackpad.m Sources/Layout.c Sources/Calibration.c -framework Cocoa -framework ApplicationServices -o $@
+	plutil -replace CFBundleName -string $(APP_NAME) $(APP)/Contents/Info.plist
+	plutil -replace CFBundleExecutable -string $(APP_NAME) $(APP)/Contents/Info.plist
+	$(CC) $(FLAGS) $(TARGET_FLAGS) -fobjc-arc Sources/main.m Sources/Trackpad.m Sources/Layout.c Sources/Calibration.c -framework Cocoa -framework ApplicationServices -o $@
 	codesign --force --sign - $(APP)
+
+.PHONY: all apple-silicon test run
+apple-silicon:
+	$(MAKE) all APP_NAME=TouchKeys-Apple-silicon TARGET_FLAGS="-target arm64-apple-macos13.0"
 
 test: all
 	$(CC) $(FLAGS) Tests/layout.c Sources/Layout.c -o build/layout-test

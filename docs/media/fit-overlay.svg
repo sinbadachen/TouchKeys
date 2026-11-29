@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 320" width="960" height="320" role="img" aria-labelledby="title desc">
+<title id="title">Fitting the TouchKeys overlay</title>
+<desc id="desc">Cut out the sheet with all five tabs attached. Center the printed face on the trackpad glass. Fold each tab down over the side and inward beneath the trackpad.</desc>
+
+<rect width="960" height="320" rx="14" fill="#f7fafb"/>
+<g fill="#163b47" font-family="Arial, sans-serif" font-size="23" font-weight="bold">
+  <text x="24" y="40">1. Cut the outline</text><text x="344" y="40">2. Align the face</text><text x="664" y="40">3. Fold underneath</text>
+</g>
+<g transform="translate(72 101)">
+    <path d="M5 0 H16 V-25 H73 L79 0 H85 L90 -25 H136 L137 0 H155 Q160 0 160 5 V15 L185 28 V89 L160 105 V110 Q160 115 155 115 H143 L141 139 H15 L13 115 H5 Q0 115 0 110 V105 L-28 79 V35 L0 8 V5 Q0 0 5 0Z" fill="#edf6fa" stroke="#163b47" stroke-width="1.8"/>
+    <rect x="1" y="1" width="158" height="113" rx="4" fill="white"/>
+    <path d="M16 0H79 M85 0H137 M16 -10H77 M87 -10H137 M13 115H143 M14 120H142 M0 8V105 M-10 18L-5 100 M160 15V105 M170 20L165 100" fill="none" stroke="#267587" stroke-dasharray="3 2" stroke-width="1"/>
+    <path d="M1 57.5H159 M1 67H159 M1 76H159 M1 85H159 M1 95H159 M1 105H159" fill="none" stroke="#91a7ae" stroke-width=".7"/>
+    <path d="M0 0H16V11H0" fill="none" stroke="#91a7ae" stroke-width=".7"/>
+  </g>
+<g transform="translate(401 82) scale(.85)">
+  <rect x="0" y="61" width="160" height="115" rx="7" fill="#adbdc4" stroke="#526c76" stroke-width="2"/>
+  
+    <path d="M5 0 H16 V-25 H73 L79 0 H85 L90 -25 H136 L137 0 H155 Q160 0 160 5 V15 L185 28 V89 L160 105 V110 Q160 115 155 115 H143 L141 139 H15 L13 115 H5 Q0 115 0 110 V105 L-28 79 V35 L0 8 V5 Q0 0 5 0Z" fill="#edf6fa" stroke="#163b47" stroke-width="1.8"/>
+    <rect x="1" y="1" width="158" height="113" rx="4" fill="white"/>
+    <path d="M16 0H79 M85 0H137 M16 -10H77 M87 -10H137 M13 115H143 M14 120H142 M0 8V105 M-10 18L-5 100 M160 15V105 M170 20L165 100" fill="none" stroke="#267587" stroke-dasharray="3 2" stroke-width="1"/>
+    <path d="M1 57.5H159 M1 67H159 M1 76H159 M1 85H159 M1 95H159 M1 105H159" fill="none" stroke="#91a7ae" stroke-width=".7"/>
+    <path d="M0 0H16V11H0" fill="none" stroke="#91a7ae" stroke-width=".7"/>
+  
+  <path d="M-12 121V155 M172 121V155" fill="none" stroke="#287788" stroke-width="2.5"/>
+  <path d="M-16 151l4 7 4-7 M168 151l4 7 4-7" fill="#287788"/>
+</g>
+<g font-family="Arial, sans-serif" font-size="15" fill="#294957">
+  <text x="666" y="108">Side view</text>
+  <path d="M675 138H865Q876 138 876 147V168Q876 175 867 175H675" fill="#c2d0d5" stroke="#526c76" stroke-width="2"/>
+  <path d="M675 134H878V180H817" fill="none" stroke="#267587" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M891 126Q920 141 903 159 M903 174Q903 200 875 199" fill="none" stroke="#287788" stroke-width="2.6"/>
+  <path d="M900 153l1 10 8-6 M880 195l-9 4 8 5" fill="#287788"/>
+  <text x="683" y="161">Trackpad</text><text x="683" y="215">Paper wraps around the edge.</text>
+</g>
+<g font-family="Arial, sans-serif" font-size="16" fill="#163b47">
+  <text x="24" y="274">Follow the solid perimeter.</text><text x="24" y="298">Keep all five tabs attached.</text>
+  <text x="344" y="274">Center the printed face on the glass,</text><text x="344" y="298">keys facing up.</text>
+  <text x="664" y="274">Fold down at the first dashed line,</text><text x="664" y="298">then under at the second.</text>
+</g>
+</svg>

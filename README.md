@@ -2,6 +2,12 @@
 
 TouchKeys turns half of an Apple trackpad into a six-row keyboard and leaves the other half available for pointing. A paper overlay shows where to tap. TouchKeys sends macOS key events to the active app, so you can type in TextEdit, enter punctuation, or use keyboard shortcuts.
 
+| Layout 1 fitted to a Magic Trackpad 2 | Typing with the paper overlay |
+| --- | --- |
+| <img src="docs/media/touchkeys-trackpad.jpg" width="520" alt="Printed English and Chinese keys cover the lower half of the trackpad, with cursor control above."> | <a href="https://raw.githubusercontent.com/sinbadachen/TouchKeys/main/docs/media/touchkeys-demo.mp4"><img src="docs/media/typing-preview.gif" width="220" alt="Video preview showing a finger tapping the printed keys while text appears on the Mac."></a> |
+
+[Watch or download the full demonstration (MP4, 22 seconds)](https://raw.githubusercontent.com/sinbadachen/TouchKeys/main/docs/media/touchkeys-demo.mp4).
+
 **TouchKeys supports English and Chinese input in both layouts.** Use the QWERTY letters for English. For Chinese, select Zhuyin or Cangjie in the macOS input menu and follow the matching symbols on the overlay.
 
 | Layout | Keyboard | Pointer | Hold to toggle typing |
@@ -18,6 +24,8 @@ TouchKeys turns half of an Apple trackpad into a six-row keyboard and leaves the
 3. Select your layout and choose **Preview touches**. Tap the keyboard half and check the key names in the menu bar. You can try this before granting typing access.
 
 ## Print and calibrate
+
+![Cut the solid outline with all five tabs attached. Center the paper on the Magic Trackpad 2 glass. Fold each tab down over the edge, then inward underneath.](docs/media/fit-overlay.svg)
 
 1. Choose **Open printable layout…** in TouchKeys, or download the [Layout 1 overlay](Templates/TouchKeys-Magic-Trackpad.pdf) or [Layout 2 overlay](Templates/TouchKeys-Magic-Trackpad-Layout-2.pdf).
 2. Print on US Letter paper in landscape at **100% / Actual Size**. Measure the 50 mm line with a ruler before cutting.

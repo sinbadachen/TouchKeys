@@ -1,6 +1,8 @@
 # TouchKeys
 
-TouchKeys turns half of an Apple trackpad into a six-row keyboard and leaves the other half available for pointing. A paper overlay shows where to tap. The layout follows a Taiwanese Apple keyboard with QWERTY, Zhuyin and Cangjie legends. TouchKeys sends macOS key events to the active app, so you can type in TextEdit, enter punctuation, or use keyboard shortcuts.
+TouchKeys turns half of an Apple trackpad into a six-row keyboard and leaves the other half available for pointing. A paper overlay shows where to tap. TouchKeys sends macOS key events to the active app, so you can type in TextEdit, enter punctuation, or use keyboard shortcuts.
+
+**TouchKeys supports English and Chinese input in both layouts.** Use the QWERTY letters for English. For Chinese, select Zhuyin or Cangjie in the macOS input menu and follow the matching symbols on the overlay.
 
 | Layout | Keyboard | Pointer | Hold to toggle typing |
 | --- | --- | --- | --- |

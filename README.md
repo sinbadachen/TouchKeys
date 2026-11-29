@@ -27,7 +27,7 @@ TouchKeys turns half of an Apple trackpad into a six-row keyboard and leaves the
 
 Open a blank TextEdit document and choose **Enable typing**. When prompted, grant the copy in Applications access under **System Settings → Privacy & Security → Accessibility**. **TK On** indicates typing is enabled.
 
-- Tap and release a key within 450 ms. Sliding off the key cancels the tap.
+- Tap and release a key to type once. Hold a typing key, Delete, or an arrow to repeat using the Mac’s **Delay until repeat** and **Key repeat rate** in System Settings → Keyboard. Lift your finger or slide off the key to stop.
 - Hold either printed Shift key and tap another key. For example, Shift and `/` produce `?` with the US input source. You can tap several keys while holding Shift.
 - For a one-handed shortcut, tap a modifier and then the key. For example, tap Command, then C to copy a selection. Tap a latched modifier again to clear it.
 - Choose a Zhuyin or Cangjie input source in macOS to use the Chinese legends. The 中/英 position sends Control-Space and depends on your macOS input-source shortcut.

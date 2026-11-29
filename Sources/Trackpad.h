@@ -14,3 +14,5 @@ _Static_assert(sizeof(Contact) == 96, "Unexpected contact ABI");
 typedef void (*FrameCallback)(CFTypeRef, Contact *, size_t, double, size_t);
 BOOL startTrackpad(FrameCallback callback);
 void stopTrackpad(void);
+
+BOOL trackpadConnected(void);

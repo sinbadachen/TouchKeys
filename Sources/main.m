@@ -8,7 +8,8 @@ typedef NS_ENUM(int, Mode) { Off, Preview, Typing, Calibrating };
 @property double x, y, started;
 @property const Key *key;
 @property BOOL corner, cancelled;
-@property BOOL shifted, usedAsShift;
+@property BOOL shifted, usedAsShift, repeated;
+@property CGEventFlags repeatModifiers;
 @end
 @implementation Stroke
 @end
@@ -27,6 +28,7 @@ typedef NS_ENUM(int, Mode) { Off, Preview, Typing, Calibrating };
 @property NSMutableDictionary<NSNumber *,Stroke *> *strokes;
 @property (nonatomic) Mode mode;
 @property BOOL available, keyboardOnly;
+@property NSTimer *repeatTimer;
 @property double blockUntil;
 @property CGEventFlags modifiers;
 @property CFMachPortRef tap;
@@ -72,6 +74,42 @@ static CGEventFlags modifier(int key) {
     }
 }
 @implementation Controller
+- (void)stopRepeating {
+    [self.repeatTimer invalidate];
+    self.repeatTimer=nil;
+}
+- (void)repeatKey:(NSTimer *)timer {
+    Stroke *s=timer.userInfo;
+    if (timer!=self.repeatTimer || s.cancelled || self.mode!=Typing) return;
+    if (![self repeatDeviceAvailable]) {
+        s.cancelled=YES;
+        [self stopRepeating];
+        return;
+    }
+    if (!s.repeated) {
+        s.repeatModifiers=self.modifiers;
+        self.modifiers=0;
+        self.item.button.title=@"TK On";
+        s.repeated=YES;
+    }
+    CGEventFlags flags=s.repeatModifiers;
+    for (Stroke *other in self.strokes.allValues) {
+        if (!other.cancelled && other.key && modifier(other.key->code)==kCGEventFlagMaskShift)
+            flags |= kCGEventFlagMaskShift;
+    }
+    [self postKey:s.key->code flags:flags];
+}
+- (BOOL)repeatDeviceAvailable { return trackpadConnected(); }
+- (void)trackHeldKey:(Stroke *)s {
+    [self startRepeatForStroke:s delay:NSEvent.keyRepeatDelay interval:NSEvent.keyRepeatInterval];
+}
+- (void)startRepeatForStroke:(Stroke *)s delay:(double)delay interval:(double)interval {
+    [self stopRepeating];
+    if (!(interval>0 && delay>=0 && isfinite(interval) && isfinite(delay))) return;
+    self.repeatTimer=[[NSTimer alloc] initWithFireDate:[NSDate dateWithTimeIntervalSinceNow:delay]
+        interval:interval target:self selector:@selector(repeatKey:) userInfo:s repeats:YES];
+    [NSRunLoop.mainRunLoop addTimer:self.repeatTimer forMode:NSRunLoopCommonModes];
+}
 - (void)postKey:(int)code flags:(CGEventFlags)flags {
     CGEventRef down = CGEventCreateKeyboardEvent(NULL,code,true);
     CGEventRef up = CGEventCreateKeyboardEvent(NULL,code,false);
@@ -138,6 +176,7 @@ static CGEventFlags modifier(int key) {
     self.feedback.title=onTop ? @"Keyboard above • hold the top-right key to toggle" : @"Keyboard below • hold the top-left corner to toggle";
 }
 - (void)setMode:(Mode)mode {
+    [self stopRepeating];
     _mode = mode;
     [self.calibrationItem setTitle:mode == Calibrating ? @"Cancel calibration" : @"Calibrate printed layout…"];
     self.keyboardOnly = NO;
@@ -234,12 +273,17 @@ static CGEventFlags modifier(int key) {
             s.corner = self.keyboardOnTop ? (s.key && s.key->code == -1) : (c.x <= .10 && c.y >= .90);
             if (self.mode == Calibrating && NSProcessInfo.processInfo.systemUptime < acceptAfter) s.cancelled=YES;
             self.strokes[identity] = s;
+            if (self.mode==Typing && !s.corner && s.key && s.key->code>=0 &&
+                s.key->code!=57 && !modifier(s.key->code)) {
+                [self trackHeldKey:s];
+            }
             if (s.key && self.mode == Preview) {
                 self.item.button.title = [@"TK · " stringByAppendingString:(s.corner ? @"TouchKeys On/Off" : @(s.key->label))];
             }
         }
         double travel = hypot(c.x-s.x,c.y-s.y);
         if (travel > (s.corner ? .035 : .025) || (self.mode != Calibrating && s.key && keyAt(point.x,point.y) != s.key)) s.cancelled = YES;
+        if (s.cancelled && self.repeatTimer.userInfo==s) [self stopRepeating];
         if (c.phase == 5) continue;
         [active addObject:identity];
         if (s.key) hasKeyboard = YES; else hasPointer = YES;
@@ -275,16 +319,18 @@ static CGEventFlags modifier(int key) {
         if ([active containsObject:identity]) continue;
         Stroke *s = self.strokes[identity];
         [self.strokes removeObjectForKey:identity];
-        if (s.cancelled || s.usedAsShift) continue;
+        if (self.repeatTimer.userInfo==s) [self stopRepeating];
+        if (s.cancelled || s.usedAsShift || s.repeated) continue;
         if (self.mode == Calibrating) {
             if (time-s.started <= .65) [self recordSample:(TKPoint){s.x,s.y - (self.keyboardOnTop ? .5 : 0)}];
             continue;
         }
         if (s.corner && time-s.started >= .65) { [self toggle:nil]; continue; }
-        if (self.mode != Typing || !s.key || time-s.started > .45) continue;
+        if (self.mode != Typing || !s.key) continue;
         int code = s.key->code;
         if (code < 0) continue;
         CGEventFlags flag = modifier(code);
+        if ((flag || code==57) && time-s.started > .45) continue;
         if (flag) {
             self.modifiers ^= flag;
             self.item.button.title = self.modifiers ? @"TK On ⇧·" : @"TK On";
@@ -297,7 +343,7 @@ static CGEventFlags modifier(int key) {
         }
     }
 }
-- (void)applicationWillTerminate:(NSNotification *)notification { stopTrackpad(); }
+- (void)applicationWillTerminate:(NSNotification *)notification { [self stopRepeating]; stopTrackpad(); }
 @end
 int main(int argc, const char *argv[]) {
     @autoreleasepool {

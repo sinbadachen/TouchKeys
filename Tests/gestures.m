@@ -9,6 +9,8 @@
 @property CGEventFlags flags;
 @end
 @implementation Recorder
+- (void)trackHeldKey:(Stroke *)s { [self startRepeatForStroke:s delay:.4 interval:.05]; }
+- (BOOL)repeatDeviceAvailable { return YES; }
 - (void)postKey:(int)code flags:(CGEventFlags)flags {
     self.emitted++; self.code = code; self.flags = flags;
 }
@@ -88,8 +90,33 @@ static void testUpperKeyboard(void) {
     [NSUserDefaults.standardUserDefaults removeObjectForKey:r.calibrationKey];
     puts("Upper keyboard, lower pointer, relocated toggle and saved upper calibration passed.");
 }
+static void testKeyRepeat(void) {
+    Recorder *r=[Recorder new];
+    r.mode=Typing;
+    r.strokes=[NSMutableDictionary dictionary];
+    touch(r,3,.16,.21,1);
+    NSTimer *timer=r.repeatTimer;
+    assert(timer && fabs(timer.timeInterval-.05)<.0001);
+    assert(fabs(timer.fireDate.timeIntervalSinceNow-.4)<.05);
+    [timer fire]; [timer fire];
+    assert(r.emitted==2 && r.code==0);
+    touch(r,5,.16,.21,4);
+    assert(!timer.valid && !r.repeatTimer && r.emitted==2);
+    touch(r,3,.16,.21,5);
+    timer=r.repeatTimer;
+    touch(r,4,.26,.21,5.1);
+    assert(!timer.valid);
+    touch(r,5,.26,.21,6);
+    assert(r.emitted==2);
+    touch(r,3,.16,.21,7);
+    timer=r.repeatTimer;
+    r.mode=Off;
+    assert(!timer.valid);
+    puts("System repeat timing, repeated key, lift, slide and disable passed.");
+}
 int main(void) {
     @autoreleasepool {
+        testKeyRepeat();
         testHeldShift();
         testUpperKeyboard();
         Recorder *r = [Recorder new];

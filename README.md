@@ -1,31 +1,56 @@
 # TouchKeys
 
-A macOS menu-bar prototype for typing on either half of an Apple trackpad. The six rows follow the positions and widths in IMG_5451.heic, including the narrow Up and Down keys. Choose **Layout 1 · Keyboard below** or **Layout 2 · Keyboard above** in the menu. The other half handles pointing. TouchKeys remembers the selection and stores a separate calibration for each layout.
+TouchKeys turns half of an Apple trackpad into a six-row keyboard and leaves the other half available for pointing. A paper overlay shows where to tap. The layout follows a Taiwanese Apple keyboard with QWERTY, Zhuyin and Cangjie legends. TouchKeys sends macOS key events to the active app, so you can type in TextEdit, enter punctuation, or use keyboard shortcuts.
 
-## Try it
+| Layout | Keyboard | Pointer | Hold to toggle typing |
+| --- | --- | --- | --- |
+| 1 | Lower half | Upper half | Top-left corner |
+| 2 | Upper half | Lower half | Top-right key in the Eject position |
 
-1. Run `make test` with the macOS Command Line Tools installed, then `make run`. Look for **TK Off** in the menu bar.
-2. Choose **Preview touches**. Touch keys in the selected keyboard half and check the key names in the menu bar. Preview sends no keystrokes.
-3. Open a blank TextEdit document and choose **Enable typing**. Allow TouchKeys under **System Settings → Privacy & Security → Accessibility** when prompted. Relaunch if needed.
-4. Tap and release a key within 450 ms. Sliding off the key cancels it. Hold either Shift while tapping one or more keys for shifted punctuation or uppercase. Tap a modifier, then a key for shortcuts or uppercase. Tap the same modifier again to clear it.
-5. Hold **TouchKeys On/Off** for 650 ms and release. Layout 1 uses the top-left corner. Layout 2 uses the former Eject position at the right end of the function row. The menu also offers **Disable typing** and **Quit**.
+**Compatibility.** The downloadable builds target macOS 13 or later. The external Magic Trackpad 2 is the reference device, and its 160 × 114.9 mm surface matches the paper templates. The Apple silicon build was cross-compiled on Intel. Trackpad input uses Apple's private MultitouchSupport framework, so behavior on other devices and macOS versions needs hands-on verification.
 
-Select your preferred Zhuyin or Cangjie input source in macOS. TouchKeys emits physical key codes. The 中/英 position sends Control-Space, which depends on the configured input-source shortcut. The top row sends F1–F12. Layout 1 reserves Eject.
+## Install
 
-## Hardware milestone
+1. Open [TouchKeys releases](https://github.com/sinbadachen/TouchKeys/releases). Download `TouchKeys-Apple-silicon.zip` for an M-series Mac or `TouchKeys-Intel.zip` for an Intel Mac. **About This Mac** identifies your chip or processor.
+2. Unzip the archive, drag the app into **Applications**, and launch that copy. Look for **TK Off** in the menu bar. These builds are locally signed and have no Apple notarization.
+3. Select your layout and choose **Preview touches**. Tap the keyboard half and check the key names in the menu bar. You can try this before granting typing access.
 
-The backend opens the default device through Apple's private MultitouchSupport framework. Device and macOS release compatibility require hands-on verification. Reconnect the desired trackpad and relaunch if the menu reports it unavailable. See the [ABI reference](https://github.com/calftrail/TrackMagic/blob/master/MultitouchSupport.h).
+## Print and calibrate
 
-macOS delivers processed pointer events separately from raw contacts. The prototype filters motion, left clicks, and scrolling while only keyboard-half contacts are active, with a brief allowance for delayed tap-to-click events on release. When a pointer-area contact is present it gives native pointing priority. Event timing, gestures, and simultaneous use of another pointing device can affect isolation.
+1. Choose **Open printable layout…** in TouchKeys, or download the [Layout 1 overlay](Templates/TouchKeys-Magic-Trackpad.pdf) or [Layout 2 overlay](Templates/TouchKeys-Magic-Trackpad-Layout-2.pdf).
+2. Print on US Letter paper in landscape at **100% / Actual Size**. Measure the 50 mm line with a ruler before cutting.
+3. Cut around the solid outer perimeter, keeping the five tabs attached. Align the keyboard face with the glass. Fold each tab down at its first dashed line and under the trackpad at its second.
+4. Choose **Calibrate printed layout…**. Tap and release each numbered dot in the order shown in the menu bar. After the fourth tap, a successful calibration returns you to Preview. If the taps disagree, the sequence restarts.
+5. Check several keys in Preview. The app remembers your layout and saves its calibration separately. Recalibrate when the paper shifts, or use **Reset calibration** to return the selected layout to its default mapping.
 
-For the first physical check, put the caret in TextEdit and move the pointer over a different line. Tap A on the keyboard and check for one character at the caret with no click or pointer jump. Then point, scroll, and drag from the pointer half. Repeat with one finger in each half and note any unintended gesture or pointer movement. Check the hold-to-toggle twice and verify full-pad pointing after disabling typing.
+## Type and point
 
-## Git and verification
+Open a blank TextEdit document and choose **Enable typing**. When prompted, grant the copy in Applications access under **System Settings → Privacy & Security → Accessibility**. **TK On** indicates typing is enabled.
 
-The repository tracks source, build instructions, and regression tests. Build products stay under build/. Use `git status` for current changes and `git log --oneline` for milestones. Automated checks cover key geometry, contact recognition, the corner toggle, modifier state, and the mixed-contact filter decision. Physical event routing and input-method behavior need a live session.
+- Tap and release a key within 450 ms. Sliding off the key cancels the tap.
+- Hold either printed Shift key and tap another key. For example, Shift and `/` produce `?` with the US input source. You can tap several keys while holding Shift.
+- For a one-handed shortcut, tap a modifier and then the key. For example, tap Command, then C to copy a selection. Tap a latched modifier again to clear it.
+- Choose a Zhuyin or Cangjie input source in macOS to use the Chinese legends. The 中/英 position sends Control-Space and depends on your macOS input-source shortcut.
+- Use the pointer half for native pointing and scrolling. Hold the selected layout's toggle for about two-thirds of a second and release to return to full-pad pointing. You can also choose **Disable typing** or **Quit** in the menu.
 
-## Print and calibrate the overlay
+## Troubleshooting
 
-Open **Open printable layout…** in the menu to open the selected layout, or use the US Letter PDFs for [Layout 1](Templates/TouchKeys-Magic-Trackpad.pdf) and [Layout 2](Templates/TouchKeys-Magic-Trackpad-Layout-2.pdf). The outline is 160 × 114.9 mm for the connected Magic Trackpad 2. Print at 100%, check the 50 mm reference with a ruler, cut around the solid outer perimeter, and align the face on the glass. On each tab, fold down at the first dashed line and under at the second. Print in landscape. The corner radius is approximate. The grid and printed target centers come from the same geometry as the touch recognizer.
+**The menu bar icon disappeared.** Open TouchKeys from Applications after quitting it.
 
-Choose **Calibrate printed layout…**. Tap and release the center dots in menu-bar order using one finger. The first three dots align translation, scale, and rotation or skew. The fourth checks the fit. When calibration succeeds, the app saves it across launches and enters Preview. Test a few paper keys, then enable typing. If the dots disagree, the sequence restarts and keeps the previous alignment. Use **Cancel calibration** to abandon a run or **Reset calibration** to restore the default mapping. Recalibrate if the paper shifts or you switch trackpads.
+**macOS keeps asking for Accessibility access.** Quit any copy running from Downloads or a build folder. In Accessibility settings, remove the old TouchKeys entry, add the installed app from Applications, enable it, and relaunch that copy. A new locally signed build may need fresh approval.
+
+**Preview shows the wrong keys or no input.** Confirm that the menu selection matches the printed layout and recalibrate. If TouchKeys reports that the trackpad is unavailable, reconnect it and relaunch. The app opens the system's default multitouch device.
+
+**A tap also moves the pointer.** First test a single tap with the pointer over a different line in TextEdit. TouchKeys gives native pointing priority when both halves have active contacts. Gesture timing and another pointing device can affect isolation.
+
+## Build from source
+
+On a Mac with Apple's Command Line Tools installed, clone this repository and run the following commands from its root.
+
+```sh
+make test           # Build for the host Mac and run layout and gesture tests
+make run            # Launch the host build
+make apple-silicon  # Build the native arm64 app for macOS 13 or later
+```
+
+The app bundles are written to `build/`. Tests simulate taps, held Shift, zone selection, the toggle, and calibration. Physical cursor behavior and paper fit need a trackpad.

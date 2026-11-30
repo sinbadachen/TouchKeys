@@ -8,7 +8,7 @@ TouchKeys turns half of an Apple trackpad into a six-row keyboard and leaves the
 
 [Watch or download the full demonstration (MP4, 22 seconds)](https://raw.githubusercontent.com/sinbadachen/TouchKeys/main/docs/media/touchkeys-demo.mp4).
 
-**TouchKeys supports English and Chinese input in both layouts.** Use the QWERTY letters for English. For Chinese, select Zhuyin or Cangjie in the macOS input menu and follow the matching symbols on the overlay.
+**Keyboard languages:** English, Chinese (Zhuyin/Cangjie), Japanese (Romaji), Korean (2-Set), Thai, Hindi, Spanish, Arabic, French, and Bengali. Each language has an upper-half and a lower-half overlay.
 
 | Layout | Keyboard | Pointer | Hold to toggle typing |
 | --- | --- | --- | --- |
@@ -22,6 +22,25 @@ TouchKeys turns half of an Apple trackpad into a six-row keyboard and leaves the
 1. Open [TouchKeys releases](https://github.com/sinbadachen/TouchKeys/releases). Download `TouchKeys-Apple-silicon.zip` for an M-series Mac or `TouchKeys-Intel.zip` for an Intel Mac. **About This Mac** identifies your chip or processor.
 2. Unzip the archive, drag the app into **Applications**, and launch that copy. Look for **TK Off** in the menu bar. These builds are locally signed and have no Apple notarization.
 3. Select your layout and choose **Preview touches**. Tap the keyboard half and check the key names in the menu bar. You can try this before granting typing access.
+
+## Choose a keyboard language
+
+Choose **Keyboard language** in the TouchKeys menu, then choose your trackpad layout. **Open printable layout…** opens the matching language and orientation. Both layouts share the same physical key positions and four calibration marks for every language.
+
+TouchKeys sends key events through the selected macOS input source, including composition and candidate selection. If TouchKeys asks you to add a source, open **System Settings → Keyboard → Text Input → Edit**, add the source below, then select the language again in TouchKeys. The English/Chinese overlay supports either English or your preferred Zhuyin/Cangjie source through the macOS input menu.
+
+| Language | macOS input source or method | Example |
+| --- | --- | --- |
+| Japanese | Japanese – Romaji, Hiragana mode | Type `ka` for か. Use Space to convert and Return to confirm. |
+| Korean | 2-Set Korean | Type ㅎ, ㅏ, ㄴ in sequence to compose 한. |
+| Thai | Thai | The English A position types ฟ. |
+| Hindi | Hindi – Standard | The English K position types क. |
+| Spanish | Spanish | The English semicolon position types ñ. |
+| Arabic | Arabic | The English A position types ش. |
+| French | French | The English Q position types A on AZERTY. |
+| Bengali | Bangla – Standard | The English K position types ক. |
+
+The overlays show the base and Shift layers. A dotted circle makes a combining mark visible on paper. The system input source handles accents, vowel signs and joined characters while typing.
 
 ## Print and calibrate
 

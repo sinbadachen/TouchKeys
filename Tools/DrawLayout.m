@@ -118,7 +118,13 @@ static void wrapPattern(CGContextRef c, CGFloat x, CGFloat y) {
 }
 int main(int argc, const char *argv[]) {
     @autoreleasepool {
-        if (argc!=3 || (strcmp(argv[2],"1") && strcmp(argv[2],"2"))) return 1;
+        if ((argc!=3 && argc!=4) || (strcmp(argv[2],"1") && strcmp(argv[2],"2"))) return 1;
+        NSDictionary *profile=nil;
+        if (argc==4) {
+            NSData *data=[NSData dataWithContentsOfFile:@(argv[3])];
+            profile=data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL] : nil;
+            if ([profile[@"keys"] count]!=47) return 1;
+        }
         BOOL onTop=strcmp(argv[2],"2")==0;
         NSURL *url=[NSURL fileURLWithPath:@(argv[1])];
         CGRect page=CGRectMake(0,0,792,612);
@@ -130,9 +136,10 @@ int main(int argc, const char *argv[]) {
         CGContextSetGrayFillColor(c,0,1);
         CGFloat w=160*mm,h=114.9*mm,x=(792-w)/2,y=152;
         label(c,onTop ? @"TouchKeys · Layout 2" : @"TouchKeys · Layout 1",x,583,20,NO);
-        label(c,@"Magic Trackpad 2   /   160 × 114.9 mm",x,563,10,NO);
-        label(c,@"After fitting, choose Calibrate printed layout… and tap dots 1–4.",400,582,9,NO);
-        label(c,@"Hold either Shift and tap a key for its upper symbol.",400,567,9,NO);
+        NSString *language=profile ? [NSString stringWithFormat:@"%@ · %@  /  ",profile[@"language"],profile[@"inputName"]] : @"";
+        label(c,[language stringByAppendingString:@"Magic Trackpad 2   /   160 × 114.9 mm"],x,563,9,NO);
+        label(c,@"After fitting, choose Calibrate printed layout… and tap dots 1–4.",485,582,9,NO);
+        label(c,@"Hold either Shift and tap a key for its upper symbol.",485,567,9,NO);
         CGContextSetLineWidth(c,.65);
         CGPathRef outline=CGPathCreateWithRoundedRect(CGRectMake(x,y,w,h),5*mm,5*mm,NULL);
         wrapPattern(c,x,y);
@@ -148,6 +155,8 @@ int main(int argc, const char *argv[]) {
             label(c,@"On/Off",x+.05*w,y+.95*h-4.5,7,YES);
         }
         label(c,@"Cursor control",x+w/2,y+(onTop ? .25 : .75)*h,11,YES);
+        if ([profile[@"language"] isEqual:@"Japanese"])
+            label(c,@"Romaji: ka → か     shi → し     nihon → にほん",x+w/2,y+(onTop ? .25 : .75)*h-16,9,YES);
         NSDictionary *shortNames=@{@"Backslash":@"\\",@"Right":@"→",@"Left":@"←",@"Up":@"↑",@"Down":@"↓",@"Control":@"Ctrl",@"Command":@"⌘",@"Option":@"⌥"};
         NSArray *legends=@[@"", @"· ㄅ ㄉ ˇ ˋ ㄓ ˊ ˙ ㄚ ㄞ ㄢ ㄦ", @"ㄆ手 ㄊ田 ㄍ水 ㄐ口 ㄔ廿 ㄗ卜 ㄧ山 ㄛ戈 ㄟ人 ㄣ心", @"ㄇ日 ㄋ尸 ㄎ木 ㄑ火 ㄕ土 ㄘ竹 ㄨ十 ㄜ大 ㄠ中 ㄤ", @"ㄈ重 ㄌ難 ㄏ金 ㄒ女 ㄖ月 ㄙ弓 ㄩ一 ㄝ ㄡ ㄥ"];
         NSString *numberRowShift=@"~!@#$%^&*()_+";
@@ -167,8 +176,21 @@ int main(int argc, const char *argv[]) {
                     continue;
                 }
                 NSString *name=@(key->label);
+                if (profile && key->code==57) name=@"Input";
+                NSArray *pair=profile[@"keys"][[@(key->code) stringValue]];
+                if (pair) {
+                    NSString *base=pair[0], *upper=pair[1];
+                    BOOL two=upper.length && ![base isEqual:upper];
+                    for (int i=0;i<(two ? 2 : 1);i++) {
+                        NSString *legend=i ? upper : base;
+                        if (legend.length && [NSCharacterSet.nonBaseCharacterSet characterIsMember:[legend characterAtIndex:0]])
+                            legend=[@"◌" stringByAppendingString:legend];
+                        label(c,legend,cx,cy+(two ? (i ? 5 : -5) : 0),8,YES);
+                    }
+                    continue;
+                }
                 NSString *extra=nil;
-                if (row>0 && row<5) {
+                if (!profile && row>0 && row<5) {
                     NSArray *items=[legends[row] componentsSeparatedByString:@" "];
                     int i=col-(row==1 ? 0 : 1);
                     if (i>=0 && i<(int)items.count) extra=items[i];

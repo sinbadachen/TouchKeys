@@ -151,8 +151,30 @@ static void testSystemRow(void) {
     }
     puts("Both system rows, Eject/toggle, Fn fallback and volume repeat passed.");
 }
+static void testLanguageResources(void) {
+    NSDictionary *examples=@{@"Japanese":@"a", @"Korean":@"ㅁ", @"Thai":@"ฟ", @"Hindi":@"ो",
+        @"Spanish":@"a", @"Arabic":@"ش", @"French":@"q", @"Bengali":@"ো"};
+    Controller *controller=[Controller new];
+    NSString *resources=@"build/TouchKeys.app/Contents/Resources";
+    for (NSString *language in examples) {
+        NSString *path=[resources stringByAppendingPathComponent:[language stringByAppendingPathExtension:@"json"]];
+        NSData *data=[NSData dataWithContentsOfFile:path];
+        assert(data);
+        controller.profile=[NSJSONSerialization JSONObjectWithData:data options:0 error:NULL];
+        assert([controller.profile[@"keys"] count]==47);
+        assert([controller.profile[@"keys"][@"0"][0] isEqual:examples[language]]);
+        assert([controller.profile[@"sourceID"] length]);
+        for (int layout=0;layout<2;layout++) {
+            controller.keyboardOnTop=layout;
+            NSString *pdf=[[resources stringByAppendingPathComponent:controller.overlayName] stringByAppendingPathExtension:@"pdf"];
+            assert([NSFileManager.defaultManager fileExistsAtPath:pdf]);
+        }
+    }
+    puts("Eight language maps and both bundled PDFs per language passed.");
+}
 int main(void) {
     @autoreleasepool {
+        testLanguageResources();
         testSystemRow();
         testKeyRepeat();
         testHeldShift();

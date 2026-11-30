@@ -1,4 +1,5 @@
 #import <Cocoa/Cocoa.h>
+#import <Carbon/Carbon.h>
 #import <ApplicationServices/ApplicationServices.h>
 #import <IOKit/hidsystem/IOLLEvent.h>
 #import "Trackpad.h"
@@ -21,6 +22,8 @@ typedef NS_ENUM(int, Mode) { Off, Preview, Typing, Calibrating };
     double acceptAfter;
 }
 @property BOOL keyboardOnTop;
+@property NSDictionary *profile;
+@property NSMenu *languages;
 @property NSMenuItem *layoutOneItem, *layoutTwoItem;
 @property Alignment alignment;
 @property BOOL aligned;
@@ -142,6 +145,10 @@ static CGEventFlags modifier(int key) {
     CGEventRef up = CGEventCreateKeyboardEvent(NULL,code,false);
     if (down && up) {
         flags |= CGEventSourceFlagsState(kCGEventSourceStateHIDSystemState);
+        if (self.profile) {
+            CGEventSetIntegerValueField(down,kCGKeyboardEventKeyboardType,gestaltThirdPartyANSIKbd);
+            CGEventSetIntegerValueField(up,kCGKeyboardEventKeyboardType,gestaltThirdPartyANSIKbd);
+        }
         CGEventSetFlags(down,flags);
         CGEventSetFlags(up,flags);
         CGEventPost(kCGHIDEventTap,down);
@@ -156,6 +163,61 @@ static CGEventFlags modifier(int key) {
     [self.item.menu addItem:item];
     return item;
 }
+- (void)addLanguageMenu {
+    NSMenuItem *parent=[self add:@"Keyboard language" action:nil];
+    self.languages=[NSMenu new];
+    parent.submenu=self.languages;
+    NSString *saved=[NSUserDefaults.standardUserDefaults stringForKey:@"keyboardLanguage"];
+    NSMenuItem *original=[self.languages addItemWithTitle:@"English / 中文" action:@selector(selectLanguage:) keyEquivalent:@""];
+    original.target=self;
+    original.state=NSControlStateValueOn;
+    NSArray *files=[NSBundle.mainBundle URLsForResourcesWithExtension:@"json" subdirectory:nil];
+    for (NSURL *url in [files sortedArrayUsingComparator:^NSComparisonResult(NSURL *a,NSURL *b) {
+        return [a.lastPathComponent compare:b.lastPathComponent];
+    }]) {
+        NSData *data=[NSData dataWithContentsOfURL:url];
+        NSDictionary *p=data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL] : nil;
+        if (!p[@"sourceID"] || !p[@"keys"]) continue;
+        NSString *title=[NSString stringWithFormat:@"%@ · %@",p[@"language"],p[@"nativeName"]];
+        NSMenuItem *item=[self.languages addItemWithTitle:title action:@selector(selectLanguage:) keyEquivalent:@""];
+        item.target=self;
+        item.representedObject=p;
+        if ([saved isEqual:p[@"language"]]) {
+            self.profile=p;
+            item.state=NSControlStateValueOn;
+            original.state=NSControlStateValueOff;
+        }
+    }
+}
+- (BOOL)activateSource:(NSString *)sourceID {
+    NSDictionary *filter=@{(__bridge id)kTISPropertyInputSourceID:sourceID};
+    NSArray *sources=CFBridgingRelease(TISCreateInputSourceList((__bridge CFDictionaryRef)filter,false));
+    for (id obj in sources) {
+        if (TISSelectInputSource((__bridge TISInputSourceRef)obj)==noErr) return YES;
+    }
+    return NO;
+}
+- (void)selectLanguage:(NSMenuItem *)item {
+    self.profile=item.representedObject;
+    NSUserDefaults *defaults=NSUserDefaults.standardUserDefaults;
+    if (self.profile) [defaults setObject:self.profile[@"language"] forKey:@"keyboardLanguage"];
+    else [defaults removeObjectForKey:@"keyboardLanguage"];
+    for (NSMenuItem *choice in self.languages.itemArray)
+        choice.state=(choice==item ? NSControlStateValueOn : NSControlStateValueOff);
+    [self setMode:self.mode==Calibrating ? Preview : self.mode];
+    if (self.profile && ![self activateSource:self.profile[@"sourceID"]]) {
+        [self setMode:Preview];
+        self.feedback.title=[NSString stringWithFormat:@"Add %@ in macOS Keyboard → Input Sources",self.profile[@"inputName"]];
+    } else {
+        if (!self.profile) [self activateSource:@"com.apple.keylayout.US"];
+        self.feedback.title=self.profile[@"inputName"] ?: @"Choose English or Chinese in the macOS input menu";
+    }
+}
+- (NSString *)overlayName {
+    if (self.profile)
+        return [NSString stringWithFormat:@"%@-Layout-%d",self.profile[@"language"],self.keyboardOnTop ? 2 : 1];
+    return self.keyboardOnTop ? @"TouchKeys-Magic-Trackpad-Layout-2" : @"TouchKeys-Magic-Trackpad";
+}
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
     self.strokes = [NSMutableDictionary dictionary];
     self.item = [NSStatusBar.systemStatusBar statusItemWithLength:NSVariableStatusItemLength];
@@ -163,6 +225,7 @@ static CGEventFlags modifier(int key) {
     self.feedback = [self add:@"Ready" action:nil];
     self.switchItem = [self add:@"Enable typing" action:@selector(toggle:)];
     self.previewItem = [self add:@"Preview touches" action:@selector(preview:)];
+    [self addLanguageMenu];
     self.layoutOneItem=[self add:@"Layout 1 · Keyboard below" action:@selector(selectLayout:)];
     self.layoutTwoItem=[self add:@"Layout 2 · Keyboard above" action:@selector(selectLayout:)];
     [self add:@"Open printable layout…" action:@selector(openLayout:)];
@@ -215,7 +278,7 @@ static CGEventFlags modifier(int key) {
     self.previewItem.title = mode == Preview ? @"End preview" : @"Preview touches";
 }
 - (void)openLayout:(id)sender {
-    NSURL *pdf=[NSBundle.mainBundle URLForResource:(self.keyboardOnTop ? @"TouchKeys-Magic-Trackpad-Layout-2" : @"TouchKeys-Magic-Trackpad") withExtension:@"pdf"];
+    NSURL *pdf=[NSBundle.mainBundle URLForResource:self.overlayName withExtension:@"pdf"];
     if (pdf) [NSWorkspace.sharedWorkspace openURL:pdf];
 }
 - (void)promptTarget {
@@ -266,6 +329,10 @@ static CGEventFlags modifier(int key) {
 - (void)toggle:(id)sender {
     if (!self.available) return;
     if (self.mode == Typing) { [self setMode:Off]; return; }
+    if (self.profile && ![self activateSource:self.profile[@"sourceID"]]) {
+        self.feedback.title=[NSString stringWithFormat:@"Add %@ in macOS Keyboard → Input Sources",self.profile[@"inputName"]];
+        return;
+    }
     if (!AXIsProcessTrustedWithOptions((__bridge CFDictionaryRef)@{(__bridge NSString *)kAXTrustedCheckOptionPrompt:@YES})) {
         self.feedback.title = @"Allow Accessibility, then enable typing";
         return;
@@ -306,7 +373,10 @@ static CGEventFlags modifier(int key) {
                 [self trackHeldKey:s];
             }
             if (s.key && self.mode == Preview) {
-                self.item.button.title = [@"TK · " stringByAppendingString:(s.corner ? @"TouchKeys On/Off" : @(control ? control->name : s.key->label))];
+                NSArray *pair=self.profile[@"keys"][[@(s.key->code) stringValue]];
+                NSString *name=pair.firstObject ?: @(control ? control->name : s.key->label);
+                if (self.profile && s.key->code==57) name=@"Input";
+                self.item.button.title=[@"TK · " stringByAppendingString:(s.corner ? @"TouchKeys On/Off" : name)];
             }
         }
         double travel = hypot(c.x-s.x,c.y-s.y);
